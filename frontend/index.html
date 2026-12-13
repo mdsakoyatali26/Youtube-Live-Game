@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Live Quiz</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div id="viewport">
+  <div id="stage" data-phase="idle">
+    <div class="backdrop" aria-hidden="true">
+      <i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i><i class="grid"></i>
+    </div>
+
+    <!-- ===== top bar ===== -->
+    <header id="brand">
+      <svg class="logo" data-use="logo-mark"></svg>
+      <div class="brand-text"><b>LIVE QUIZ</b><span id="topic-chip">General Knowledge</span></div>
+    </header>
+    <div id="live-pill"><i></i>LIVE</div>
+    <div id="qcount" class="num">Q 0</div>
+
+    <!-- ===== timer ===== -->
+    <div id="timer" class="timer">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <defs>
+          <linearGradient id="gTimer" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#7be9ff"/><stop offset="1" stop-color="#8b7bff"/>
+          </linearGradient>
+        </defs>
+        <circle class="t-glow" cx="100" cy="100" r="86"/>
+        <circle class="t-track" cx="100" cy="100" r="82"/>
+        <circle class="t-bar" cx="100" cy="100" r="82" transform="rotate(-90 100 100)"/>
+      </svg>
+      <div class="t-num num" id="t-num">--</div>
+    </div>
+
+    <!-- ===== question ===== -->
+    <section id="question-card">
+      <svg class="frame" data-use="tpl-1-question"></svg>
+      <div class="q-meta">
+        <span class="q-no num" id="q-no"></span>
+        <span class="q-state" id="q-state"></span>
+      </div>
+      <div class="q-text" id="q-text">
+        <span id="q-text-inner">অপেক্ষা করুন…</span>
+      </div>
+      <div class="q-bar"><i id="q-bar-fill"></i></div>
+    </section>
+
+    <!-- ===== options ===== -->
+    <section id="options">
+      <div class="opt" data-i="0"><svg class="frame" data-use="tpl-1-option"></svg><div class="letter"><svg data-use="tpl-1-badge"></svg><b>A</b></div><div class="opt-text"><span></span></div><svg class="tick" data-use="icon-check"></svg><svg class="lock" data-use="icon-lock"></svg></div>
+      <div class="opt" data-i="1"><svg class="frame" data-use="tpl-1-option"></svg><div class="letter"><svg data-use="tpl-1-badge"></svg><b>B</b></div><div class="opt-text"><span></span></div><svg class="tick" data-use="icon-check"></svg><svg class="lock" data-use="icon-lock"></svg></div>
+      <div class="opt" data-i="2"><svg class="frame" data-use="tpl-1-option"></svg><div class="letter"><svg data-use="tpl-1-badge"></svg><b>C</b></div><div class="opt-text"><span></span></div><svg class="tick" data-use="icon-check"></svg><svg class="lock" data-use="icon-lock"></svg></div>
+      <div class="opt" data-i="3"><svg class="frame" data-use="tpl-1-option"></svg><div class="letter"><svg data-use="tpl-1-badge"></svg><b>D</b></div><div class="opt-text"><span></span></div><svg class="tick" data-use="icon-check"></svg><svg class="lock" data-use="icon-lock"></svg></div>
+    </section>
+
+    <!-- ===== banner (hint / explanation) + winner spotlight ===== -->
+    <section id="banner">
+      <div id="info" class="info">
+        <svg class="frame use-full" data-use="frame-banner-full"></svg>
+        <svg class="frame use-half" data-use="frame-banner-half"></svg>
+        <div class="info-body">
+          <svg class="info-icon" id="info-icon" data-use="icon-chat"></svg>
+          <div class="info-text"><b id="info-title"></b><span id="info-sub"></span></div>
+        </div>
+      </div>
+      <div id="spotlight" class="spotlight">
+        <svg class="frame" data-use="frame-winner"></svg>
+        <div class="sp-body">
+          <div class="sp-avatar" id="sp-avatar"></div>
+          <div class="sp-text">
+            <div class="sp-top">
+              <div class="sp-kicker"><svg data-use="icon-bolt"></svg><span id="sp-kicker">FASTEST CORRECT ANSWER</span></div>
+              <div class="sp-meta num"><span id="sp-time"></span><span id="sp-points"></span></div>
+            </div>
+            <div class="sp-name" id="sp-name"></div>
+            <div class="sp-comment" id="sp-comment"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== leaderboard ===== -->
+    <section id="podium" aria-label="Leaderboard"></section>
+
+    <!-- ===== chat ===== -->
+    <aside id="chat">
+      <svg class="frame" data-use="frame-chat"></svg>
+      <div class="chat-head"><svg data-use="icon-chat"></svg><b id="chat-title">LIVE CHAT</b><span class="chat-hint" id="chat-hint"></span></div>
+      <div class="chat-list" id="chat-list"></div>
+    </aside>
+
+    <!-- ===== winner pop-out card (profile photo, name, real comment) ===== -->
+    <section id="winner-pop" aria-live="polite">
+      <svg class="frame" data-use="frame-winner-pop"></svg>
+      <div class="wp-kicker"><svg data-use="icon-star"></svg><span id="wp-kicker">FASTEST CORRECT ANSWER</span><svg data-use="icon-star"></svg></div>
+      <div class="wp-avatar-wrap"><div class="wp-ring"></div><div class="wp-avatar" id="wp-avatar"></div><svg class="wp-crown" data-use="icon-crown"></svg></div>
+      <div class="wp-text">
+        <div class="wp-name" id="wp-name"></div>
+        <div class="wp-bubble"><span id="wp-comment"></span></div>
+        <div class="wp-more" id="wp-more"></div>
+      </div>
+      <div class="wp-score num"><b id="wp-points"></b><span id="wp-time"></span></div>
+    </section>
+
+    <!-- ===== scrolling announcement bar (text is edited in the admin panel) ===== -->
+    <footer id="ticker" aria-label="Announcements">
+      <svg class="frame" data-use="frame-ticker"></svg>
+      <div class="tk-label" id="tk-label">ঘোষণা</div>
+      <div class="tk-view"><div class="tk-track" id="tk-track"></div></div>
+    </footer>
+
+    <svg id="fx" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
+  </div>
+</div>
+
+<div id="sound-hint" hidden>🔊 Click anywhere to enable sound</div>
+
+<script src="/static/js/svg_controller.js"></script>
+<script src="/static/js/audio_player.js"></script>
+<script src="/static/js/main.js"></script>
+</body>
+</html>

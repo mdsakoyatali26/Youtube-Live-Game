@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Quiz Admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b1024; --card: #131a3a; --card2: #19224a; --line: #263266; --ink: #eef2ff; --muted: #94a3d6;
+    --gold: #f6c232; --green: #34d399; --red: #fb7185; --cyan: #7be9ff; --violet: #8b7bff;
+    --font: "Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(900px 500px at 10% -10%, #1d2b72 0, transparent 60%), var(--bg); color: var(--ink); font: 16px/1.5 var(--font); }
+  [hidden] { display: none !important; }
+  h1, h2 { margin: 0; font-family: "Poppins", var(--font); letter-spacing: .01em; }
+  h2 { font-size: 15px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); font-weight: 600; margin-bottom: 14px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 16px 64px; }
+  .card { background: linear-gradient(180deg, var(--card2), var(--card)); border: 1px solid var(--line); border-radius: 20px; padding: 20px; box-shadow: 0 12px 30px rgba(0,0,0,.3); }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
+  .span12 { grid-column: span 12; } .span7 { grid-column: span 7; } .span5 { grid-column: span 5; } .span6 { grid-column: span 6; }
+  @media (max-width: 860px) { .span7, .span5, .span6 { grid-column: span 12; } }
+
+  /* login */
+  #login { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+  #login .card { width: min(420px, 100%); text-align: center; padding: 32px 26px; }
+  #login h1 { font-size: 26px; margin-bottom: 6px; }
+  #login p { color: var(--muted); margin: 0 0 22px; }
+
+  label { display: block; font-size: 14px; color: var(--muted); font-weight: 600; margin: 0 0 6px; }
+  input, select, button { font: inherit; }
+  textarea { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--line); background: #0c1230; color: var(--ink); outline: none; font: inherit; resize: vertical; }
+  textarea:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(123,233,255,.18); }
+  input, select { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--line); background: #0c1230; color: var(--ink); outline: none; }
+  input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(123,233,255,.18); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .row > * { flex: 1 1 140px; }
+  .row > .grow { flex: 3 1 260px; }
+  .field { margin-bottom: 14px; }
+  button { cursor: pointer; border: 0; border-radius: 12px; padding: 12px 18px; font-weight: 700; color: #07102b; background: linear-gradient(135deg, #7be9ff, #8b7bff); transition: transform .12s, filter .2s, opacity .2s; }
+  button:hover { filter: brightness(1.1); } button:active { transform: scale(.97); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.green { background: linear-gradient(135deg, #8bf0c3, #34d399); }
+  button.gold { background: linear-gradient(135deg, #ffe08a, #f6c232); }
+  button.red { background: linear-gradient(135deg, #ffb3bf, #fb7185); }
+  button.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
+  .btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .btns button { padding: 16px 12px; font-size: 17px; }
+
+  .msg { margin-top: 10px; font-size: 14px; min-height: 20px; color: var(--muted); }
+  .msg.ok { color: var(--green); } .msg.err { color: var(--red); }
+
+  /* topbar + status */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  .top h1 { font-size: 24px; }
+  .top h1 span { color: var(--gold); }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: #0c1230; border: 1px solid var(--line); font-size: 14px; font-weight: 600; }
+  .pill i { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  .pill.ok i { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .pill.warn i { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+  .pill.bad i { background: var(--red); box-shadow: 0 0 8px var(--red); }
+  .notice { margin: 0 0 16px; padding: 12px 16px; border-radius: 14px; background: rgba(246,194,50,.12); border: 1px solid rgba(246,194,50,.5); color: #ffe9a8; font-size: 15px; }
+
+  .vid { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 12px; font-size: 14px; color: var(--muted); }
+  code, .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; background: #0c1230; padding: 3px 8px; border-radius: 8px; border: 1px solid var(--line); color: var(--cyan); word-break: break-all; }
+
+  /* now playing */
+  .q-now { font-size: 20px; font-weight: 600; margin: 4px 0 12px; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .opts div { padding: 10px 12px; border-radius: 10px; background: #0c1230; border: 1px solid var(--line); }
+  .opts div.right.show { border-color: var(--green); background: rgba(52,211,153,.14); }
+  .meta { color: var(--muted); font-size: 14px; margin-top: 10px; display: flex; gap: 14px; flex-wrap: wrap; }
+  .toggle { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--muted); font-size: 14px; }
+  .toggle input { width: auto; }
+
+  /* leaderboard */
+  ol.lb { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  ol.lb li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: #0c1230; border: 1px solid var(--line); }
+  ol.lb .rk { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 700 14px "Poppins"; color: #1a1200; }
+  ol.lb li:nth-child(1) .rk { background: linear-gradient(135deg, #fff0b0, #f6c232); }
+  ol.lb li:nth-child(2) .rk { background: linear-gradient(135deg, #fff, #aab4c6); }
+  ol.lb li:nth-child(3) .rk { background: linear-gradient(135deg, #ffd2a4, #d98a46); }
+  ol.lb .nm { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  ol.lb .pt { font: 700 16px "Poppins"; color: var(--gold); }
+  .hint { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+
+<!-- ============================ Login gate ============================ -->
+<main id="login">
+  <form class="card" id="login-form" autocomplete="off">
+    <h1>🔐 Quiz Admin</h1>
+    <p>Sign in with your admin account to control the live quiz.<br><small>অ্যাডমিন অ্যাকাউন্ট দিয়ে প্রবেশ করুন</small></p>
+    <div class="field"><input id="email" type="email" autocomplete="username" placeholder="Email" maxlength="200" autofocus aria-label="Admin email"></div>
+    <div class="field"><input id="password" type="password" autocomplete="current-password" placeholder="Password" maxlength="200" aria-label="Admin password"></div>
+    <button type="submit" id="login-btn" style="width:100%">Sign in</button>
+    <div class="msg" id="login-msg" role="alert"></div>
+  </form>
+</main>
+
+<!-- ============================ Dashboard ============================ -->
+<div class="wrap" id="app" hidden>
+  <div class="top">
+    <h1>Live Quiz <span>Admin</span></h1><div class="hint" id="who" style="margin:0"></div>
+    <div class="pills" id="pills"></div>
+    <div class="row" style="flex:0 0 auto">
+      <button class="ghost" id="open-live" type="button" style="flex:none">Open live screen ↗</button>
+      <button class="ghost" id="logout" type="button" style="flex:none">Log out</button>
+    </div>
+  </div>
+
+  <div class="notice" id="fb-warning" hidden></div>
+
+  <div class="grid">
+    <!-- connect live -->
+    <section class="card span12">
+      <h2>1 · Connect YouTube Live</h2>
+      <form id="url-form" class="row" autocomplete="off">
+        <div class="grow">
+          <label for="yt-url">YouTube Live URL (watch?v=…, youtu.be/…, youtube.com/live/…)</label>
+          <input id="yt-url" type="text" placeholder="https://www.youtube.com/live/XXXXXXXXXXX" spellcheck="false">
+        </div>
+        <button type="submit" class="green" id="url-btn" style="flex:0 0 auto">Connect</button>
+      </form>
+      <div class="vid">Detected video ID: <code id="vid-preview">—</code> · Connected: <code id="vid-current">none</code></div>
+      <div class="msg" id="url-msg" role="status"></div>
+      <div class="vid" id="chat-status"></div>
+    </section>
+
+    <!-- controls -->
+    <section class="card span7">
+      <h2>2 · Game controls</h2>
+      <div class="btns">
+        <button class="green" data-act="start" id="b-start">▶ Start</button>
+        <button data-act="next" id="b-next">⏭ Next question</button>
+        <button class="gold" data-act="toggle_pause" id="b-pause">⏸ Pause</button>
+        <button class="red" data-act="reset_round" id="b-reset">⟲ Reset round</button>
+      </div>
+      <div class="msg" id="ctl-msg" role="status"></div>
+      <h2 style="margin-top:18px">Now playing</h2>
+      <div id="now-empty" class="hint">No question on screen.</div>
+      <div id="now" hidden>
+        <div class="q-now" id="now-q"></div>
+        <div class="opts" id="now-opts"></div>
+        <div class="meta"><span id="now-phase"></span><span id="now-time"></span><span id="now-src"></span></div>
+        <div class="meta" id="now-winner" hidden></div>
+        <label class="toggle"><input type="checkbox" id="show-answer"> Show correct answer (host only — hide while screen-sharing)</label>
+      </div>
+    </section>
+
+    <!-- settings -->
+    <section class="card span5">
+      <h2>3 · Quiz settings</h2>
+      <form id="settings-form" autocomplete="off">
+        <div class="field">
+          <label for="s-topic">Quiz topic / বিষয়</label>
+          <input id="s-topic" list="topics" maxlength="60" placeholder="e.g. Bangladesh History">
+          <datalist id="topics">
+            <option value="General Knowledge"><option value="Bangladesh History"><option value="Science"><option value="Sports">
+            <option value="Islamic General Knowledge"><option value="Technology"><option value="Movies & Music"><option value="Geography">
+          </datalist>
+        </div>
+        <div class="row">
+          <div class="field"><label for="s-lang">Language</label>
+            <select id="s-lang"><option value="bn">বাংলা</option><option value="en">English</option></select></div>
+          <div class="field"><label for="s-timer">Timer (sec)</label><input id="s-timer" type="number" min="5" max="180"></div>
+        </div>
+        <div class="field">
+          <label for="s-tpl">Question design / টেম্পলেট</label>
+          <select id="s-tpl">
+            <option value="rotate">Rotate 1 → 12 (every question changes)</option>
+            <option value="random">Random (never the same twice in a row)</option>
+            <option value="1">1 · Aurora Glass</option><option value="2">2 · Royal Gold</option><option value="3">3 · Neon Cyber</option>
+            <option value="4">4 · Emerald Luxe</option><option value="5">5 · Sunset Ribbon</option><option value="6">6 · Ocean Wave</option>
+            <option value="7">7 · Crimson Arena</option><option value="8">8 · Violet Galaxy</option><option value="9">9 · Quiz Show (light)</option>
+            <option value="10">10 · Retro Arcade</option><option value="11">11 · Mint Fresh (light)</option><option value="12">12 · Hexa Midnight</option>
+          </select>
+        </div>
+        <div class="row">
+          <div class="field"><label for="s-inter">Break between (sec)</label><input id="s-inter" type="number" min="2" max="60"></div>
+          <div class="field"><label for="s-delay">Stream delay (sec)</label><input id="s-delay" type="number" min="0" max="60"></div>
+        </div>
+        <button type="submit" style="width:100%">Save settings</button>
+        <p class="hint">Stream delay = how many seconds viewers lag behind your encoder. Raise it if people on a delayed stream miss the window.</p>
+        <div class="msg" id="set-msg" role="status"></div>
+      </form>
+    </section>
+
+    <!-- scrolling announcement bar -->
+    <section class="card span12">
+      <h2>4 · Scrolling announcement bar (bottom of the live screen)</h2>
+      <form id="ticker-form" autocomplete="off">
+        <label for="tk-text">One announcement per line (max 12 lines, 200 characters each). Leave empty to show the default instructions.</label>
+        <textarea id="tk-text" rows="5" maxlength="2600" placeholder="চ্যাটে A, B, C বা D লিখে উত্তর দিন&#10;সবার আগে সঠিক উত্তর দিলেই আপনি জয়ী!&#10;আজকের বিশেষ ঘোষণা…"></textarea>
+        <div class="row" style="margin-top:12px">
+          <div><label for="tk-speed">Scroll speed (pixels per second, slow = 30)</label><input id="tk-speed" type="number" min="20" max="200" value="70"></div>
+          <button type="submit" class="gold" style="flex:0 0 auto">Save &amp; show on screen</button>
+        </div>
+        <div class="msg" id="tk-msg" role="status"></div>
+      </form>
+    </section>
+
+    <!-- leaderboard -->
+    <section class="card span6">
+      <h2>🏆 Leaderboard (saved in Firebase)</h2>
+      <ol class="lb" id="lb"></ol>
+      <button class="red" id="lb-reset" type="button" style="margin-top:14px">Reset leaderboard</button>
+      <div class="msg" id="lb-msg" role="status"></div>
+    </section>
+
+    <!-- OBS -->
+    <section class="card span6">
+      <h2>📺 Show it on stream</h2>
+      <label>Live screen URL (browser or OBS Browser Source, 1920×1080)</label>
+      <div class="vid" style="margin-top:0"><code id="live-url"></code> <button class="ghost" type="button" id="copy-live" style="padding:6px 12px">Copy</button></div>
+      <p class="hint">Transparent overlay: add <code>?transparent=1</code>. Silent: <code>?nosound=1</code>. No music: <code>?music=0</code>.</p>
+    </section>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const KEY = "quizAdminToken2";
+  let token = "", timer = null, dirty = false, firstFill = true;
+
+  // ---- storage that never throws (private windows, blocked storage) ----
+  const store = {
+    get() { try { return sessionStorage.getItem(KEY) || ""; } catch (_) { return ""; } },
+    set(v) { try { sessionStorage.setItem(KEY, v); } catch (_) {} },
+    del() { try { sessionStorage.removeItem(KEY); } catch (_) {} },
+  };
+
+  // ---- same rules as the backend: every common YouTube Live link shape ----
+  const ID_RE = /^[A-Za-z0-9_-]{11}$/;
+  function extractVideoId(input) {
+    let s = (input || "").trim();
+    if (!s) return null;
+    if (ID_RE.test(s)) return s;
+    if (!/^[a-z]+:\/\//i.test(s)) s = "https://" + s;
+    let u; try { u = new URL(s); } catch (_) { return null; }
+    const host = u.hostname.toLowerCase();
+    if (!/(^|\.)youtube\.com$|(^|\.)youtu\.be$|(^|\.)youtube-nocookie\.com$/.test(host)) return null;
+    const parts = u.pathname.split("/").filter(Boolean);
+    let id = null;
+    if (/youtu\.be$/.test(host)) id = parts[0];
+    else if (["live", "embed", "shorts", "v"].includes(parts[0])) id = parts[1];
+    else id = u.searchParams.get("v");
+    return id && ID_RE.test(id) ? id : null;
+  }
+
+  function say(el, text, kind) { el.textContent = text || ""; el.className = "msg" + (kind ? " " + kind : ""); }
+
+  async function api(path, method = "GET", body) {
+    const res = await fetch("/api/admin" + path, {
+      method,
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    if (res.status === 401 && token) { logout("Session expired. Please log in again."); throw new Error("expired"); }
+    if (!res.ok) throw new Error(data.detail || "Request failed (" + res.status + ")");
+    return data;
+  }
+
+  // ====================================================================== login / logout
+  function showApp() {
+    $("login").hidden = true; $("app").hidden = false;
+    $("live-url").textContent = location.origin + "/";
+    refresh(); timer = setInterval(refresh, 2000);
+  }
+  function logout(message) {
+    clearInterval(timer); token = ""; store.del(); firstFill = true; dirty = false;
+    $("app").hidden = true; $("login").hidden = false; $("password").value = "";
+    say($("login-msg"), message || "", message ? "err" : "");
+    $("email").focus();
+  }
+
+  $("login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = $("login-btn"); btn.disabled = true; say($("login-msg"), "Checking…");
+    try {
+      const res = await fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: $("email").value.trim(), password: $("password").value }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || "Login failed");
+      token = data.token; store.set(token); $("password").value = ""; say($("login-msg"), ""); showApp();
+    } catch (err) { say($("login-msg"), err.message, "err"); }
+    finally { btn.disabled = false; }
+  });
+  $("logout").addEventListener("click", () => logout());
+
+  // ====================================================================== live URL
+  $("yt-url").addEventListener("input", () => {
+    const id = extractVideoId($("yt-url").value);
+    $("vid-preview").textContent = id || ($("yt-url").value.trim() ? "not recognised" : "—");
+  });
+  $("url-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const url = $("yt-url").value.trim();
+    if (!extractVideoId(url)) return say($("url-msg"), "That does not look like a YouTube video / live link.", "err");
+    $("url-btn").disabled = true; say($("url-msg"), "Saving to Firebase…");
+    try {
+      const r = await api("/live-url", "POST", { url });
+      say($("url-msg"), "Connected ✔ Video ID " + r.videoId + " saved. The live screen and backend pick it up automatically.", "ok");
+      $("yt-url").value = ""; $("vid-preview").textContent = "—"; refresh();
+    } catch (err) { say($("url-msg"), err.message, "err"); }
+    finally { $("url-btn").disabled = false; }
+  });
+
+  // ====================================================================== controls
+  document.querySelectorAll("[data-act]").forEach((btn) => btn.addEventListener("click", async () => {
+    const act = btn.dataset.act;
+    if (act === "reset_round" && !confirm("Reset the round? The current question is cleared and the quiz stops. The leaderboard is kept.")) return;
+    btn.disabled = true;
+    try { await api("/control", "POST", { action: act }); say($("ctl-msg"), "Done ✔", "ok"); await refresh(); }
+    catch (err) { say($("ctl-msg"), err.message, "err"); }
+    finally { btn.disabled = false; }
+  }));
+
+  $("lb-reset").addEventListener("click", async () => {
+    if (!confirm("Delete ALL leaderboard scores permanently?")) return;
+    try { await api("/reset-leaderboard", "POST", {}); say($("lb-msg"), "Leaderboard cleared ✔", "ok"); refresh(); }
+    catch (err) { say($("lb-msg"), err.message, "err"); }
+  });
+
+  ["s-topic", "s-lang", "s-timer", "s-inter", "s-delay", "s-tpl"].forEach((id) => $(id).addEventListener("input", () => { dirty = true; }));
+  $("settings-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const num = (id) => parseInt($(id).value, 10);
+    const body = { topic: $("s-topic").value.trim(), language: $("s-lang").value, timerSeconds: num("s-timer"), intermissionSeconds: num("s-inter"), streamDelaySeconds: num("s-delay"), templateMode: $("s-tpl").value };
+    if (!body.topic) delete body.topic;
+    for (const k of ["timerSeconds", "intermissionSeconds", "streamDelaySeconds"]) if (Number.isNaN(body[k])) delete body[k];
+    try { await api("/settings", "POST", body); dirty = false; say($("set-msg"), "Saved ✔ Applies from the next question.", "ok"); refresh(); }
+    catch (err) { say($("set-msg"), err.message, "err"); }
+  });
+
+  let tkDirty = false;
+  ["tk-text", "tk-speed"].forEach((id) => $(id).addEventListener("input", () => { tkDirty = true; }));
+  $("ticker-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const items = $("tk-text").value.split("\n").map((l) => l.trim()).filter(Boolean);
+    if (items.length > 12) return say($("tk-msg"), "Maximum 12 lines.", "err");
+    const speed = parseInt($("tk-speed").value, 10);
+    try {
+      const r = await api("/ticker", "POST", { items, speed: Number.isNaN(speed) ? undefined : speed });
+      tkDirty = false; $("tk-text").value = r.items.join("\n");
+      say($("tk-msg"), r.items.length ? "Saved ✔ The bar on the live screen updates now." : "Cleared ✔ The default instructions are shown.", "ok");
+    } catch (err) { say($("tk-msg"), err.message, "err"); }
+  });
+
+  $("open-live").addEventListener("click", () => window.open("/", "_blank", "noopener"));
+  $("copy-live").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(location.origin + "/"); $("copy-live").textContent = "Copied ✔"; setTimeout(() => ($("copy-live").textContent = "Copy"), 1500); } catch (_) {}
+  });
+  $("show-answer").addEventListener("change", () => refresh());
+
+  // ====================================================================== rendering
+  function pill(text, kind) {
+    const el = document.createElement("span"); el.className = "pill " + kind;
+    el.append(document.createElement("i"), document.createTextNode(text)); return el;
+  }
+
+  function render(s) {
+    const sv = s.services, g = s.game;
+    const pills = $("pills"); pills.textContent = "";
+    pills.append(
+      pill("Firebase " + (sv.firebase.connected ? "connected" : "OFF"), sv.firebase.connected ? "ok" : "bad"),
+      pill("AI: " + sv.ai, sv.ai === "fallback bank" ? "warn" : "ok"),
+      pill("Photos: " + sv.images, sv.images.startsWith("imgbb") ? "ok" : "warn"),
+      pill("Chat: " + s.chat.state, s.chat.state === "connected" ? "ok" : s.chat.state === "error" ? "bad" : "warn"),
+      pill(s.viewers + " screen" + (s.viewers === 1 ? "" : "s"), s.viewers ? "ok" : "warn"),
+    );
+    const warn = $("fb-warning");
+    warn.hidden = sv.firebase.connected;
+    if (!sv.firebase.connected) warn.textContent = "⚠ " + (sv.firebase.error || "Firebase is not connected.") + " Leaderboard and the live URL will be lost whenever the server restarts.";
+
+    $("vid-current").textContent = s.config.videoId || "none";
+    $("who").textContent = s.adminEmail ? "Signed in as " + s.adminEmail : "";
+    if (!tkDirty && document.activeElement !== $("tk-text") && document.activeElement !== $("tk-speed")) {
+      $("tk-text").value = (s.config.ticker || []).join("\n"); $("tk-speed").value = s.config.tickerSpeed || 70;
+    }
+    const cs = $("chat-status"); cs.textContent = "";
+    const label = document.createElement("span"); label.textContent = "Live chat: ";
+    const val = document.createElement("code"); val.textContent = s.chat.message || s.chat.state;
+    cs.append(label, val);
+
+    if (firstFill || !dirty) {
+      const active = document.activeElement && ["s-topic", "s-lang", "s-timer", "s-inter", "s-delay", "s-tpl"].includes(document.activeElement.id);
+      if (!active) {
+        $("s-topic").value = s.config.topic; $("s-lang").value = s.config.language; $("s-timer").value = s.config.timerSeconds;
+        $("s-inter").value = s.config.intermissionSeconds; $("s-delay").value = s.config.streamDelaySeconds; $("s-tpl").value = s.config.templateMode || "rotate"; firstFill = false;
+      }
+    }
+
+    $("b-pause").textContent = g.paused ? "▶ Resume" : "⏸ Pause";
+    $("b-pause").disabled = !g.running;
+    $("b-start").disabled = g.running && !g.paused;
+    $("b-next").textContent = g.running ? "⏭ Next question" : "⏭ Start with a question";
+
+    const q = g.question;
+    $("now").hidden = !q; $("now-empty").hidden = !!q;
+    if (q) {
+      $("now-q").textContent = q.text;
+      const box = $("now-opts"); box.textContent = "";
+      const reveal = $("show-answer").checked || g.phase === "reveal";
+      q.options.forEach((o, i) => {
+        const d = document.createElement("div"); d.textContent = "ABCD"[i] + ".  " + o;
+        if (i === q.correctIndex) d.className = "right" + (reveal ? " show" : "");
+        box.appendChild(d);
+      });
+      $("now-phase").textContent = "Phase: " + g.phase + (g.paused ? " (paused)" : "");
+      $("now-time").textContent = g.phase === "question" ? "Time left: " + g.remainingSeconds + "s" : "";
+      $("now-src").textContent = "Q#" + g.questionNumber + " · design " + g.template + " · answered by " + g.answered + " · source: " + q.source;
+      const w = $("now-winner"); w.hidden = !g.winner;
+      if (g.winner) w.textContent = "🏅 Fastest: " + g.winner.name + " — “" + g.winner.text + "”";
+    }
+
+    const lb = $("lb"); lb.textContent = "";
+    if (!s.leaderboard.length) { const li = document.createElement("li"); li.textContent = "No scores yet."; lb.appendChild(li); }
+    s.leaderboard.slice(0, 3).forEach((p, i) => {
+      const li = document.createElement("li");
+      const rk = document.createElement("span"); rk.className = "rk"; rk.textContent = String(i + 1);
+      const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = p.name;
+      const pt = document.createElement("span"); pt.className = "pt"; pt.textContent = p.points + " pts · " + p.correct + " correct · " + p.wins + " wins";
+      li.append(rk, nm, pt); lb.appendChild(li);
+    });
+  }
+
+  async function refresh() {
+    try { render(await api("/state")); } catch (err) { if (err.message !== "expired") say($("ctl-msg"), "Lost connection: " + err.message, "err"); }
+  }
+
+  // ---- auto-login with a still-valid token ----
+  token = store.get();
+  if (token) {
+    fetch("/api/admin/state", { headers: { Authorization: "Bearer " + token } })
+      .then((r) => { if (r.ok) showApp(); else { token = ""; store.del(); } })
+      .catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
