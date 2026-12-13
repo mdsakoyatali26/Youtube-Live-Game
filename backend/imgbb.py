@@ -95,3 +95,10 @@ class AvatarCache:
             finally:
                 self._busy.discard(uid)
         return changed
+
+    async def cache_url(self, uid: str, source: str) -> str:
+        """Uploads ONE picture (e.g. the Daily Winner's) and returns the imgbb URL, or '' when not possible."""
+        if not self.enabled or not source or not _ALLOWED.match(source):
+            return ""
+        safe_name = re.sub(r"[^A-Za-z0-9_-]", "", uid)[:40] or "viewer"
+        return (await self._upload(source, f"quiz-winner-{safe_name}")) or ""

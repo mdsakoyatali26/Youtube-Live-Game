@@ -30,6 +30,9 @@ You never edit any code - the app reads these at start-up.
 | `TRACK_ALL_PARTICIPANTS` | `1` | Store every participant (wrong answers too); set `0` to save Firestore writes |
 | `DEFAULT_TEMPLATE_MODE` | `rotate` | `rotate`, `random` or `1`-`12` |
 | `DEFAULT_TICKER_SPEED` | `60` | Ticker speed (px/s) |
+| `TIMEZONE` | `Asia/Dhaka` | Which timezone defines a "day" for the Daily Winner counter |
+| `DAILY_PRIZE_TEXT` | built-in text | Prize wording on the winner card, e.g. `মোবাইল রিচার্জ ৫০ টাকা` |
+| `TELEGRAM_HANDLE` | empty | Your Telegram username (no @): winners are told to send their YouTube `@handle` there |
 | `DEFAULT_TOPIC`, `DEFAULT_LANGUAGE` | `General Knowledge`, `bn` | Start values (admin panel can change them live) |
 | `DEFAULT_TIMER_SECONDS`, `DEFAULT_INTERMISSION_SECONDS` | `20`, `6` | Answer time and break between questions |
 | `DEFAULT_STREAM_DELAY_SECONDS` | `6` | Seconds viewers lag behind your encoder (see README, "Fairness") |

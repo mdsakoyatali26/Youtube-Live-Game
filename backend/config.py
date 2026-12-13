@@ -79,6 +79,10 @@ class Settings:
     track_all_participants: bool
     default_template_mode: str
     default_ticker_speed: int
+    # Daily winner bonus
+    timezone: str
+    daily_prize_text: str
+    telegram_handle: str
     answer_grace_seconds: float
     answer_clock_skew_seconds: float
     config_poll_seconds: int
@@ -119,6 +123,9 @@ class Settings:
             track_all_participants=_flag("TRACK_ALL_PARTICIPANTS", True),
             default_template_mode=_env("DEFAULT_TEMPLATE_MODE", "rotate").lower(),
             default_ticker_speed=_int("DEFAULT_TICKER_SPEED", 70, 20, 200),
+            timezone=_env("TIMEZONE", "Asia/Dhaka"),
+            daily_prize_text=_env("DAILY_PRIZE_TEXT", "")[:80],
+            telegram_handle=_env("TELEGRAM_HANDLE", "").lstrip("@")[:40],
             answer_grace_seconds=_float("ANSWER_GRACE_SECONDS", 3.0, 0.0, 30.0),
             answer_clock_skew_seconds=_float("ANSWER_CLOCK_SKEW_SECONDS", 1.5, 0.0, 10.0),
             config_poll_seconds=_int("CONFIG_POLL_SECONDS", 10, 3, 120),

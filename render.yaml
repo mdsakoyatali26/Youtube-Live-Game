@@ -23,6 +23,12 @@ services:
         sync: false
       - key: IMGBB_API_KEY
         sync: false
+      - key: TELEGRAM_HANDLE
+        sync: false
+      - key: DAILY_PRIZE_TEXT
+        sync: false
+      - key: TIMEZONE
+        value: Asia/Dhaka
       - key: FIREBASE_WEB_API_KEY
         sync: false
       - key: ADMIN_EMAILS

@@ -131,3 +131,30 @@ def clean_ticker(items: list[str], max_items: int = 12, max_len: int = 200) -> l
         if len(out) >= max_items:
             break
     return out
+
+
+# --------------------------------------------------------------------------- privacy
+def _graphemes(text: str) -> list[str]:
+    """Splits text into user-perceived characters (base letter + following marks / virama clusters)."""
+    out: list[str] = []
+    join_next = False
+    for ch in text:
+        cat = unicodedata.category(ch)
+        if out and (cat[0] == "M" or ch in "\u200c\u200d" or join_next):
+            out[-1] += ch
+        else:
+            out.append(ch)
+        join_next = ch == "\u09cd"  # Bengali virama: the next consonant belongs to the same cluster
+    return out
+
+
+def mask_name(name: str) -> str:
+    """Privacy-safe public name: 'রাফি Hasan' -> 'রা** Ha***'. Never reveals the full name."""
+    clean = display_name(name, 40)
+    words = [w for w in clean.split(" ") if w][:2]
+    masked: list[str] = []
+    for word in words:
+        g = _graphemes(word)
+        keep = 1 if len(g) <= 3 else 2
+        masked.append("".join(g[:keep]) + "*" * min(4, max(2, len(g) - keep)))
+    return " ".join(masked) or "V***"

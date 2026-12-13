@@ -7,6 +7,10 @@ Collections used:
                            (every viewer who answered; the top 3 are shown on screen)
   leaderboard_meta/top3 -> {top: [{rank, id, name, points, correct, wins, avatar}], updatedAt}
   seen_questions/<hash> -> {text, createdAt}                          (repeat avoidance)
+  daily/<YYYY-MM-DD>/players/<userId> -> {name, avatar, channelId, correct, totalMs, updatedAt}
+                           (correct answers per viewer for that live day; wrong answers are not stored here)
+  daily_winners/<YYYY-MM-DD> -> the decided Daily Winner (see save_daily_winner)
+  winner_meta/latest    -> same record, always the newest winner (the "Yesterday's winner" card reads it)
 
 If no credentials are configured (or Firestore is unreachable) the store transparently falls back
 to an in-memory copy so the game still runs locally. The admin panel shows a warning in that case,
@@ -31,6 +35,10 @@ LEADERBOARD = "leaderboard"
 META = "leaderboard_meta"
 MAX_BATCH = 450  # Firestore allows 500 writes per batch
 SEEN = "seen_questions"
+DAILY = "daily"
+DAILY_WINNERS = "daily_winners"
+WINNER_META = "winner_meta"
+STATUSES = ("pending", "verified", "sent")
 
 
 def _safe_id(raw: str) -> str:
@@ -64,6 +72,9 @@ class FirebaseStore:
         self._mem_board: dict[str, dict[str, Any]] = {}
         self._mem_seen: dict[str, float] = {}
         self._mem_meta: dict[str, Any] = {}
+        self._mem_daily: dict[str, dict[str, dict[str, Any]]] = {}
+        self._mem_winners: dict[str, dict[str, Any]] = {}
+        self._mem_latest: dict[str, Any] = {}
 
     # ------------------------------------------------------------------ connection
     @staticmethod
@@ -134,10 +145,12 @@ class FirebaseStore:
             player["rank"] = rank
         return players
 
-    def record_round(self, entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def record_round(self, entries: list[dict[str, Any]], day: str = "") -> list[dict[str, Any]]:
         """Saves one finished question for everyone who answered, then returns the refreshed top 3.
 
-        entry = {id, name, avatar, points, correct: bool, win: bool}. One Firestore batch per question.
+        entry = {id, name, avatar, points, correct: bool, win: bool, elapsedMs: int}.
+        With `day` set, every CORRECT answer also bumps that viewer's daily counter (tie-break data: total
+        answer time and the time of the first correct answer). Writes are chunked below Firestore's batch limit.
         """
         entries = entries[:MAX_BATCH]
         now = time.time()
@@ -149,12 +162,18 @@ class FirebaseStore:
                 row["wins"] += 1 if e.get("win") else 0
                 row["correct"] += 1 if e.get("correct") else 0
                 row["answers"] += 1
+                if day and e.get("correct"):
+                    d = self._mem_daily.setdefault(day, {}).setdefault(
+                        _safe_id(e["id"]), {"correct": 0, "totalMs": 0}
+                    )
+                    d.update(name=e["name"], avatar=e["avatar"], channelId=e["id"], updatedAt=now)
+                    d["correct"] += 1
+                    d["totalMs"] += int(e.get("elapsedMs") or 0)
         elif entries:
-            batch = self._db.batch()
+            ops: list[tuple[Any, dict[str, Any]]] = []
             for e in entries:
-                ref = self._db.collection(LEADERBOARD).document(_safe_id(e["id"]))
-                batch.set(
-                    ref,
+                ops.append((
+                    self._db.collection(LEADERBOARD).document(_safe_id(e["id"])),
                     {
                         "name": e["name"],
                         "avatar": e["avatar"],
@@ -164,9 +183,24 @@ class FirebaseStore:
                         "correct": self._fs.Increment(1 if e.get("correct") else 0),
                         "answers": self._fs.Increment(1),
                     },
-                    merge=True,
-                )
-            batch.commit()
+                ))
+                if day and e.get("correct"):
+                    ops.append((
+                        self._db.collection(DAILY).document(day).collection("players").document(_safe_id(e["id"])),
+                        {
+                            "name": e["name"],
+                            "avatar": e["avatar"],
+                            "channelId": e["id"],
+                            "updatedAt": now,
+                            "correct": self._fs.Increment(1),
+                            "totalMs": self._fs.Increment(int(e.get("elapsedMs") or 0)),
+                        },
+                    ))
+            for start in range(0, len(ops), MAX_BATCH):
+                batch = self._db.batch()
+                for ref, data in ops[start : start + MAX_BATCH]:
+                    batch.set(ref, data, merge=True)
+                batch.commit()
         top = self.top_players(3)
         self._save_top3(top)
         return top
@@ -213,6 +247,79 @@ class FirebaseStore:
             for doc in docs:
                 batch.delete(doc.reference)
             batch.commit()
+
+    # ------------------------------------------------------------------ daily winner
+    @staticmethod
+    def _daily_row(uid: str, d: dict[str, Any]) -> dict[str, Any]:
+        correct = int(d.get("correct") or 0)
+        total = int(d.get("totalMs") or 0)
+        return {
+            "id": str(d.get("channelId") or uid),
+            "name": str(d.get("name") or "Viewer"),
+            "avatar": str(d.get("avatar") or ""),
+            "correct": correct,
+            "avgMs": int(total / correct) if correct else 0,
+            "reachedAt": float(d.get("updatedAt") or 0.0),  # when they last scored = when they reached this count
+        }
+
+    def daily_leaders(self, day: str, n: int = 5) -> list[dict[str, Any]]:
+        """Best viewers of a day: most correct answers; ties -> lower average answer time -> reached that count earlier."""
+        if not self.enabled:
+            rows = [self._daily_row(uid, d) for uid, d in self._mem_daily.get(day, {}).items()]
+        else:
+            query = (
+                self._db.collection(DAILY).document(day).collection("players")
+                .order_by("correct", direction=self._fs.Query.DESCENDING)
+                .limit(max(n, 60))  # extra rows so a tie at the cut-off is still resolved by the tie-breakers
+            )
+            rows = [self._daily_row(doc.id, doc.to_dict() or {}) for doc in query.stream()]
+        rows = [r for r in rows if r["correct"] > 0]
+        rows.sort(key=lambda r: (-r["correct"], r["avgMs"], r["reachedAt"] or 1e18))
+        for rank, row in enumerate(rows[:n], start=1):
+            row["rank"] = rank
+        return rows[:n]
+
+    def get_daily_winner(self, day: str) -> dict[str, Any] | None:
+        if not self.enabled:
+            return dict(self._mem_winners[day]) if day in self._mem_winners else None
+        snap = self._db.collection(DAILY_WINNERS).document(day).get()
+        return snap.to_dict() if snap.exists else None
+
+    def get_latest_winner(self) -> dict[str, Any] | None:
+        if not self.enabled:
+            return dict(self._mem_latest) or None
+        snap = self._db.collection(WINNER_META).document("latest").get()
+        return snap.to_dict() if snap.exists else None
+
+    def save_daily_winner(self, record: dict[str, Any]) -> None:
+        """Stores the decided winner under its day AND as the 'latest' record used for Yesterday's Winner."""
+        day = str(record["day"])
+        if not self.enabled:
+            self._mem_winners[day] = dict(record)
+            self._mem_latest = dict(record)
+            return
+        self._db.collection(DAILY_WINNERS).document(day).set(record)
+        self._db.collection(WINNER_META).document("latest").set(record)
+
+    def update_winner_status(self, day: str, status: str, note: str = "") -> dict[str, Any] | None:
+        """Admin-side recharge tracking: pending -> verified -> sent. Keeps the 'latest' copy in sync."""
+        if status not in STATUSES:
+            raise ValueError("Unknown status")
+        patch = {"status": status, "note": note[:200], "statusUpdatedAt": time.time()}
+        record = self.get_daily_winner(day)
+        if record is None:
+            return None
+        record = {**record, **patch}
+        if not self.enabled:
+            self._mem_winners[day] = record
+            if self._mem_latest.get("day") == day:
+                self._mem_latest = dict(record)
+            return record
+        self._db.collection(DAILY_WINNERS).document(day).set(patch, merge=True)
+        latest = self.get_latest_winner()
+        if latest and latest.get("day") == day:
+            self._db.collection(WINNER_META).document("latest").set(patch, merge=True)
+        return record
 
     # ------------------------------------------------------------------ seen questions
     def load_seen_hashes(self, limit: int = 1000) -> set[str]:

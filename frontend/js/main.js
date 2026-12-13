@@ -20,6 +20,16 @@
       fastest: "সবার আগে সঠিক উত্তর", pts: "পয়েন্ট", sec: "সেকেন্ডে", wins: "জয়", empty: "জায়গা খালি", fast: "দ্রুততম",
       others: (n) => `আরও ${n} জন সঠিক উত্তর দিয়েছেন 🎉`, timerIdle: "--", live: "লাইভ", ticker: "ঘোষণা",
       tickerDefault: ["চ্যাটে A, B, C বা D লিখে উত্তর দিন", "সবার আগে সঠিক উত্তর দিলেই আপনি জয়ী!", "লাইক ও সাবস্ক্রাইব করে আমাদের পাশে থাকুন"],
+      dailyTitle: "আজকের ডেইলি উইনার", congrats: "🎉 অভিনন্দন! আজকের সেরা বিজয়ী",
+      dcount: (n) => `আজ ${n} টি সঠিক উত্তর`, prize: "মোবাইল রিচার্জ বোনাস",
+      step1: "চ্যানেল সাবস্ক্রাইব থাকতে হবে", step2: "এই লাইভে লাইক দিতে হবে",
+      step3: (h) => h ? `টেলিগ্রামে (@${h}) নিজের YouTube চ্যানেলের @handle পাঠান` : "টেলিগ্রামে নিজের YouTube চ্যানেলের @handle পাঠান",
+      foot: "অ্যাডমিন যাচাইয়ের পর রিচার্জ বোনাস পাঠানো হবে",
+      ydToday: "আজকের বিজয়ী", ydYesterday: "গতকালের বিজয়ী", ydLast: "সর্বশেষ বিজয়ী",
+      ydCount: (n) => `✔ ${n} টি সঠিক উত্তর`, ydEmpty: "প্রথম ডেইলি উইনার হতে পারেন আপনিই!",
+      stPending: "🎁 টেলিগ্রামে ক্লেইম করুন", stVerified: "যাচাই হয়েছে", stSent: "✔ বোনাস পাঠানো হয়েছে",
+      claimTicker: (n, c, p, h) => `🏆 ডেইলি উইনার ${n} (${c} টি সঠিক উত্তর)! ${p} পেতে চ্যানেল সাবস্ক্রাইব ও লাইভে লাইক রাখুন এবং টেলিগ্রামে${h ? " @" + h + "-এ" : ""} নিজের YouTube @handle পাঠান`,
+      locale: "bn-BD",
     },
     en: {
       chat: "LIVE CHAT", q: "QUESTION", waiting: "Quiz starting soon… stay tuned", loading: "Next question coming…",
@@ -30,12 +40,22 @@
       fastest: "FASTEST CORRECT ANSWER", pts: "pts", sec: "s", wins: "wins", empty: "Spot open", fast: "FASTEST",
       others: (n) => `${n} more viewer${n === 1 ? "" : "s"} got it right 🎉`, timerIdle: "--", live: "LIVE", ticker: "NEWS",
       tickerDefault: ["Type A, B, C or D in the chat to answer", "The fastest correct answer wins!", "Like and subscribe to support the show"],
+      dailyTitle: "TODAY'S DAILY WINNER", congrats: "🎉 Congratulations! Today's top scorer",
+      dcount: (n) => `${n} correct answer${n === "1" ? "" : "s"} today`, prize: "Mobile Recharge Bonus",
+      step1: "Be subscribed to the channel", step2: "Like this live stream",
+      step3: (h) => h ? `Send your YouTube @handle on Telegram (@${h})` : "Send your YouTube @handle on Telegram",
+      foot: "The recharge bonus is sent after the admin verifies your claim",
+      ydToday: "TODAY'S WINNER", ydYesterday: "YESTERDAY'S WINNER", ydLast: "LATEST WINNER",
+      ydCount: (n) => `✔ ${n} correct answer${n === "1" ? "" : "s"}`, ydEmpty: "You could be the first Daily Winner!",
+      stPending: "🎁 Claim on Telegram", stVerified: "Verified", stSent: "✔ Bonus sent",
+      claimTicker: (n, c, p, h) => `🏆 Daily Winner ${n} (${c} correct)! To get the ${p}: stay subscribed, like the live and send your YouTube @handle on Telegram${h ? " (@" + h + ")" : ""}`,
+      locale: "en-US",
     },
   };
 
   const S = {
     lang: "bn", phase: "idle", offset: 0, endsAt: 0, durationMs: 1, paused: false, frozenMs: 0, lastSec: null,
-    board: [], locked: false, template: 1, timers: [], tickerKey: "", ticker: [], tickerSpeed: 70,
+    board: [], locked: false, template: 1, timers: [], tickerKey: "", ticker: [], tickerSpeed: 70, notice: "", noticeTimer: 0, yesterday: null,
   };
   const t = (k) => (T[S.lang] || T.bn)[k];
   const nf = (n, digits = 0) =>
@@ -60,6 +80,7 @@
     S.tickerKey = "";
     renderTicker();
     renderBoard(S.board, false);
+    renderYesterday(S.yesterday, false);
   }
 
   function setInfo(icon, title, sub, cls = "") {
@@ -86,6 +107,7 @@
     $("banner").classList.remove("has-winner");
     const pop = $("winner-pop");
     pop.classList.remove("show", "leave");
+    hideDaily(true);
   }
 
   // ====================================================================== phases
@@ -222,6 +244,83 @@
     }, 6700);
   }
 
+  // ====================================================================== yesterday's winner + daily winner bonus card
+  function dateLabel(day) {
+    const d = new Date(`${day}T00:00:00Z`);
+    return isNaN(d) ? "" : d.toLocaleDateString(t("locale"), { day: "numeric", month: "long", timeZone: "UTC" });
+  }
+
+  function renderYesterday(w, fresh) {
+    S.yesterday = w || null;
+    const card = $("yesterday");
+    card.classList.toggle("empty", !w);
+    if (!w) {
+      $("yd-label").textContent = t("ydYesterday");
+      SvgUI.avatar($("yd-avatar"), "?", "");
+      $("yd-name").textContent = t("ydEmpty");
+      $("yd-count").textContent = ""; $("yd-date").textContent = ""; $("yd-status").textContent = "";
+      return;
+    }
+    $("yd-label").textContent = w.kind === "today" ? t("ydToday") : w.kind === "yesterday" ? t("ydYesterday") : t("ydLast");
+    SvgUI.avatar($("yd-avatar"), w.name, w.avatar);
+    $("yd-name").textContent = w.name;
+    fitLine($("yd-name"), 36, 22);
+    $("yd-count").textContent = t("ydCount")(nf(w.dailyCorrect));
+    $("yd-date").textContent = dateLabel(w.day);
+    const st = $("yd-status");
+    st.className = "yd-chip st " + (w.status || "pending");
+    st.textContent = w.status === "sent" ? t("stSent") : w.status === "verified" ? t("stVerified") : t("stPending");
+    if (fresh) { card.classList.remove("fresh"); void card.offsetWidth; card.classList.add("fresh"); }
+  }
+
+  function setNotice(text) {
+    S.notice = text; S.tickerKey = ""; renderTicker();
+    clearTimeout(S.noticeTimer);
+    S.noticeTimer = setTimeout(() => { S.notice = ""; S.tickerKey = ""; renderTicker(); }, 10 * 60 * 1000);
+  }
+
+  function hideDaily(instant) {
+    const card = $("daily-card"), dim = $("daily-dim");
+    dim.classList.remove("show");
+    if (instant) { card.classList.remove("show", "leave"); return; }
+    if (card.classList.contains("show")) { card.classList.remove("show"); card.classList.add("leave"); setTimeout(() => card.classList.remove("leave"), 650); }
+  }
+
+  function fillDaily(w) {
+    $("dc-title").textContent = t("dailyTitle");
+    $("dc-congrats").textContent = t("congrats");
+    SvgUI.avatar($("dc-avatar"), w.name, w.avatar);
+    $("dc-name").textContent = w.name; fitLine($("dc-name"), 100, 50);
+    $("dc-count").textContent = t("dcount")(nf(w.dailyCorrect));
+    $("dc-prize").textContent = w.prize || t("prize"); fitLine($("dc-prize"), 52, 30);
+    $("dc-s1").textContent = t("step1"); $("dc-s2").textContent = t("step2"); $("dc-s3").textContent = t("step3")(w.telegram);
+    $("dc-foot").textContent = t("foot");
+  }
+
+  /** Admin pressed "End Live": festive card with fireworks + music, then it slides away and Yesterday's card updates. */
+  function showDailyWinner(w) {
+    cancelTimers();
+    fillDaily(w);
+    const card = $("daily-card"), dim = $("daily-dim");
+    card.classList.remove("show", "leave"); void card.offsetWidth;
+    dim.classList.add("show"); card.classList.add("show");
+    AudioPlayer.sfx("fanfare");
+    later(() => AudioPlayer.sfx("celebrate"), 900);
+    const colours = ["#fff3b8", "#7be9ff", "#ff9bd5", "#34d399", "#ffe08a"];
+    const shoot = (i) => {
+      AudioPlayer.sfx("pop");
+      SvgUI.firework(160 + Math.random() * 1600, 120 + Math.random() * 800, colours[i % colours.length]);
+    };
+    later(() => { SvgUI.rain(110); [250, 960, 1650].forEach((x, i) => SvgUI.firework(x, 330 + i * 40, colours[i])); }, 500);
+    for (let i = 0; i < 14; i++) later(() => shoot(i), 1100 + i * 1500);
+    for (let k = 0; k < 5; k++) later(() => SvgUI.rain(60), 3500 + k * 4500);
+    later(() => AudioPlayer.sfx("celebrate"), 11000);
+    later(() => AudioPlayer.sfx("fanfare"), 21000);
+    later(() => { hideDaily(false); }, 28000);
+    later(() => renderYesterday(w, true), 28700);
+    setNotice(t("claimTicker")(w.name, nf(w.dailyCorrect), w.prize || t("prize"), w.telegram));
+  }
+
   // ====================================================================== timer loop
   function tickLoop() {
     if (S.phase === "question") {
@@ -338,7 +437,8 @@
   // ====================================================================== ticker (text comes from the admin panel)
   function renderTicker() {
     const track = $("tk-track");
-    const list = S.ticker.length ? S.ticker : t("tickerDefault");
+    const base = S.ticker.length ? S.ticker : t("tickerDefault");
+    const list = S.notice ? [S.notice, ...base] : base;
     const key = JSON.stringify([list, S.tickerSpeed, S.lang]);
     if (key === S.tickerKey) return;
     S.tickerKey = key;
@@ -371,6 +471,7 @@
         applyConfig(msg.config);
         S.board = msg.leaderboard || [];
         renderBoard(S.board, false);
+        renderYesterday(msg.yesterday, false);
         if (msg.question && (msg.phase === "question" || msg.phase === "reveal")) {
           renderQuestion(msg.question, true);
           if (msg.phase === "reveal" && msg.reveal) {
@@ -391,6 +492,8 @@
         break;
       case "reveal": applyReveal(msg, false); break;
       case "winner": applyWinner(msg, false); break;
+      case "dailyWinner": if (msg.winner) showDailyWinner(msg.winner); break;
+      case "yesterday": renderYesterday(msg.winner, true); break;
       case "chat": addChat(msg.messages || []); break;
       case "leaderboard": S.board = msg.top || []; renderBoard(S.board, false); break;
       default: break; // "ping"

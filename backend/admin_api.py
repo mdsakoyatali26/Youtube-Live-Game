@@ -175,6 +175,16 @@ class ControlBody(BaseModel):
     action: Literal["start", "next", "pause", "resume", "toggle_pause", "reset_round"]
 
 
+class EndLiveBody(BaseModel):
+    force: bool = False
+
+
+class WinnerStatusBody(BaseModel):
+    status: Literal["pending", "verified", "sent"]
+    note: str = Field(default="", max_length=200)
+    day: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
@@ -250,4 +260,26 @@ async def control(body: ControlBody, request: Request) -> dict:
 @router.post("/reset-leaderboard", dependencies=[Depends(require_admin)])
 async def reset_leaderboard(request: Request) -> dict:
     await request.app.state.engine.reset_leaderboard()
+    return {"ok": True}
+
+
+@router.post("/end-live", dependencies=[Depends(require_admin)])
+async def end_live(request: Request, body: EndLiveBody | None = None) -> dict:
+    """Stops the game and selects / announces today's Daily Winner (most correct answers)."""
+    return await request.app.state.engine.end_live(force=bool(body and body.force))
+
+
+@router.post("/winner-status", dependencies=[Depends(require_admin)])
+async def winner_status(body: WinnerStatusBody, request: Request) -> dict:
+    record = await request.app.state.engine.set_winner_status(body.status, body.note, body.day)
+    if record is None:
+        raise HTTPException(404, "There is no Daily Winner to update yet.")
+    return {"ok": True, "winner": record}
+
+
+@router.post("/show-winner", dependencies=[Depends(require_admin)])
+async def show_winner(request: Request) -> dict:
+    """Replays the Daily Winner card on the live screen (e.g. after a stream restart)."""
+    if not await request.app.state.engine.announce_winner():
+        raise HTTPException(404, "There is no Daily Winner to show yet.")
     return {"ok": True}

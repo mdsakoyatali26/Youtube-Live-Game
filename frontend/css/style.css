@@ -161,7 +161,7 @@ svg.frame, .frame { position: absolute; left: 0; top: 0; width: 100%; height: 10
 @keyframes bump { 0% { transform: scale(1); } 30% { transform: scale(1.08); filter: brightness(1.4); } 100% { transform: scale(1); } }
 
 /* ---------------------------------------------------------------- chat */
-#chat { left: 1340px; top: 290px; width: 520px; height: 690px; }
+#chat { left: 1340px; top: 490px; width: 520px; height: 490px; }
 .chat-head { position: absolute; left: 30px; right: 30px; top: 22px; height: 52px; display: flex; align-items: center; gap: 14px; z-index: 2; }
 .chat-head svg { width: 36px; height: 36px; flex: none; }
 .chat-head b { font-family: var(--num); font-weight: 700; font-size: 24px; letter-spacing: .12em; }
@@ -277,3 +277,59 @@ svg.frame, .frame { position: absolute; left: 0; top: 0; width: 100%; height: 10
 #stage.tpl-3 .opt.hidden, #stage.tpl-7 .opt.hidden, #stage.tpl-11 .opt.hidden { transform: translateX(-70px) scale(.96); }
 #stage.tpl-4 .opt.hidden, #stage.tpl-8 .opt.hidden, #stage.tpl-12 .opt.hidden { transform: translateX(70px) scale(.96); }
 #stage.tpl-2 .opt.hidden, #stage.tpl-6 .opt.hidden, #stage.tpl-10 .opt.hidden { transform: scale(.7); }
+
+
+/* ==========================================================================
+   Yesterday's winner card (top of the right column) + Daily Winner Bonus card
+   ========================================================================== */
+#yesterday { left: 1340px; top: 280px; width: 520px; height: 190px; z-index: 4; }
+.yd-label { position: absolute; left: 110px; width: 300px; top: 2px; height: 44px; display: grid; place-items: center; color: #3b2800; font-weight: 800; font-size: 24px; z-index: 3; white-space: nowrap; }
+.yd-avatar-wrap { position: absolute; left: 26px; top: 66px; width: 104px; height: 104px; z-index: 2; }
+.yd-ring { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#fff3b8, #f6c232, #b87400, #fff3b8, #f6c232, #fff3b8); box-shadow: 0 0 20px rgba(246,194,50,.5); }
+.yd-avatar { position: absolute; inset: 6px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #2a2210; }
+.yd-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.yd-avatar span { font-size: 44px; font-weight: 700; color: #3b2800; }
+.yd-crown { position: absolute; left: 28px; top: -24px; width: 48px; height: 34px; filter: drop-shadow(0 3px 6px rgba(0,0,0,.5)); }
+.yd-text { position: absolute; left: 150px; right: 24px; top: 58px; bottom: 24px; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; z-index: 2; }
+.yd-name { font-size: 36px; font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff7d6; text-shadow: 0 2px 14px rgba(246,194,50,.5); }
+.yd-count { font-size: 24px; font-weight: 600; color: #8bf0c3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yd-chips { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.yd-chip { padding: 2px 12px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1.5px solid rgba(255,224,138,.35); font-size: 18px; font-weight: 600; color: #ffe9b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yd-chip:empty { display: none; }
+.yd-chip.st.sent { background: rgba(52,211,153,.2); border-color: #34d399; color: #8bf0c3; }
+.yd-chip.st.verified { background: rgba(123,233,255,.16); border-color: #7be9ff; color: #bff4ff; }
+#yesterday.empty .yd-avatar-wrap { filter: grayscale(.8) brightness(.8); }
+#yesterday.empty .yd-name { font-size: 28px; color: var(--muted); text-shadow: none; white-space: normal; }
+#yesterday.fresh { animation: bump 1s ease-out 1; }
+
+#daily-dim { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, rgba(20,8,48,.55), rgba(2,3,12,.88)); opacity: 0; visibility: hidden; z-index: 16; pointer-events: none; transition: opacity .6s; }
+#daily-dim.show { opacity: 1; visibility: visible; }
+#daily-card { left: 210px; top: 215px; width: 1500px; height: 620px; opacity: 0; visibility: hidden; pointer-events: none; z-index: 18; transform-origin: 50% 55%; }
+#daily-card.show { visibility: visible; animation: dailyIn 1.15s cubic-bezier(.2,1.1,.3,1) both; }
+#daily-card.leave { visibility: visible; animation: dailyOut .6s ease-in both; }
+@keyframes dailyIn { 0% { opacity: 0; transform: scale(.15) rotate(-10deg); } 45% { opacity: 1; transform: scale(1.12) rotate(3deg); } 65% { transform: scale(.96) rotate(-1.5deg); } 82% { transform: scale(1.03) rotate(.5deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes dailyOut { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.7) translateY(-60px); } }
+#daily-card.show .dc-ring { animation: spin 7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.dc-ribbon { position: absolute; left: 380px; width: 740px; top: 8px; height: 82px; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 18px; color: #3b1200; font-family: var(--num); font-weight: 800; font-size: 40px; letter-spacing: .08em; white-space: nowrap; }
+.dc-ribbon span { font-family: var(--font); letter-spacing: .02em; }
+.dc-ribbon svg { width: 46px; height: 46px; flex: none; }
+.dc-avatar-wrap { position: absolute; left: 100px; top: 150px; width: 300px; height: 300px; z-index: 2; }
+.dc-ring { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#fff3b8, #f6c232, #b87400, #fff3b8, #ff9bd5, #f6c232, #fff3b8); box-shadow: 0 0 60px rgba(246,194,50,.6); }
+.dc-avatar { position: absolute; inset: 16px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #2a2210; box-shadow: inset 0 0 0 5px rgba(0,0,0,.25); }
+.dc-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.dc-avatar span { font-size: 130px; font-weight: 700; color: #3b2800; }
+.dc-crown { position: absolute; left: 100px; top: -62px; width: 100px; height: 70px; filter: drop-shadow(0 6px 10px rgba(0,0,0,.55)); animation: float 2.4s ease-in-out infinite alternate; }
+.dc-main { position: absolute; left: 450px; width: 960px; top: 126px; height: 330px; z-index: 2; display: flex; flex-direction: column; justify-content: center; gap: 6px; min-width: 0; }
+.dc-congrats { font-size: 34px; font-weight: 600; color: #ffd0ec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc-name { font-size: 100px; font-weight: 700; line-height: 1.12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff7d6; text-shadow: 0 4px 30px rgba(246,194,50,.65); }
+.dc-count { display: flex; align-items: center; gap: 14px; font-size: 46px; font-weight: 700; color: #8bf0c3; white-space: nowrap; }
+.dc-count svg { width: 44px; height: 44px; flex: none; }
+.dc-prize { margin-top: 10px; display: flex; align-items: center; gap: 18px; padding: 8px 30px 8px 20px; width: fit-content; max-width: 100%; border-radius: 999px; background: linear-gradient(135deg, rgba(255,224,138,.22), rgba(255,79,154,.18)); border: 3px solid #f6c232; box-shadow: 0 0 34px rgba(246,194,50,.45); }
+.dc-prize svg { width: 54px; height: 54px; flex: none; }
+.dc-prize span { padding: 0 8px 4px 0; font-size: 52px; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: linear-gradient(180deg, #fff6c9, #f6c232 60%, #e39400); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.dc-claim { position: absolute; left: 60px; width: 1380px; top: 462px; height: 84px; z-index: 2; display: grid; grid-template-columns: 1fr 1fr 1.9fr; gap: 16px; }
+.dc-step { display: flex; align-items: center; gap: 14px; padding: 6px 20px 6px 8px; border-radius: 999px; background: rgba(255,255,255,.1); border: 2px solid rgba(255,224,138,.5); min-width: 0; }
+.dc-step b { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, #fff0b0, #f6c232 55%, #b87400); color: #3b2800; font-size: 28px; font-weight: 800; }
+.dc-step span { font-size: 29px; font-weight: 700; line-height: 1.15; color: #fff; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.dc-foot { position: absolute; left: 60px; width: 1380px; top: 556px; height: 36px; z-index: 2; text-align: center; font-size: 24px; font-weight: 500; color: #ffe9b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

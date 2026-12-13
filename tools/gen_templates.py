@@ -18,7 +18,7 @@ from pathlib import Path
 
 SHEET = Path(__file__).resolve().parent.parent / "frontend" / "assets" / "ui_templates.svg"
 BEGIN, END = "<!-- BEGIN GENERATED TEMPLATES -->", "<!-- END GENERATED TEMPLATES -->"
-REPLACED = ["frame-chat", "frame-banner-full", "frame-banner-half", "frame-winner"]  # re-created below with new sizes
+REPLACED = ["frame-chat", "frame-banner-full", "frame-banner-half", "frame-winner", "frame-daily", "frame-yesterday", "icon-trophy", "icon-phone"]  # re-created below with new sizes
 QW, QH, OW, OH = 1240, 260, 610, 108
 
 
@@ -125,6 +125,9 @@ GRADS = """
 <linearGradient id="gMintEdge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14b8a6"/><stop offset="1" stop-color="#0f766e"/></linearGradient>
 <linearGradient id="gHexFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#18205a"/><stop offset="1" stop-color="#070a26"/></linearGradient>
 <radialGradient id="gPopGlow" cx="0.5" cy="0.4" r="0.7"><stop offset="0" stop-color="#6b4a08"/><stop offset="0.6" stop-color="#2b2008"/><stop offset="1" stop-color="#120e18"/></radialGradient>
+<radialGradient id="gDailyFill" cx="0.5" cy="0.35" r="0.85"><stop offset="0" stop-color="#5b1a6e"/><stop offset="0.55" stop-color="#2a0f4d"/><stop offset="1" stop-color="#0f0a2a"/></radialGradient>
+<linearGradient id="gDailyRibbon" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff4f9a"/><stop offset="0.5" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ffcf4a"/></linearGradient>
+<linearGradient id="gYesFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2d1b5e"/><stop offset="1" stop-color="#120a30"/></linearGradient>
 <linearGradient id="gTickerFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a2352"/><stop offset="1" stop-color="#0a1030"/></linearGradient>
 """
 
@@ -230,10 +233,10 @@ def build_templates() -> str:
 
 def layout_symbols() -> str:
     body = []
-    # chat panel 520 x 690
-    body.append('<symbol id="frame-chat" viewBox="0 0 520 690"><rect x="3" y="8" width="514" height="678" rx="36" fill="#000" opacity="0.32" filter="url(#fSoft)"/>'
-                '<rect x="3" y="3" width="514" height="680" rx="36" fill="url(#gPanelSoft)"/><rect x="3" y="3" width="514" height="86" rx="36" fill="url(#gShine)"/>'
-                '<rect x="3" y="3" width="514" height="680" rx="36" fill="none" stroke="url(#gEdge)" stroke-width="2.5"/><path d="M30 92H490" stroke="#fff" stroke-opacity="0.1" stroke-width="2"/></symbol>')
+    # chat panel 520 x 490 (the space above it holds the "Yesterday's winner" card)
+    body.append('<symbol id="frame-chat" viewBox="0 0 520 490"><rect x="3" y="8" width="514" height="478" rx="36" fill="#000" opacity="0.32" filter="url(#fSoft)"/>'
+                '<rect x="3" y="3" width="514" height="480" rx="36" fill="url(#gPanelSoft)"/><rect x="3" y="3" width="514" height="86" rx="36" fill="url(#gShine)"/>'
+                '<rect x="3" y="3" width="514" height="480" rx="36" fill="none" stroke="url(#gEdge)" stroke-width="2.5"/><path d="M30 92H490" stroke="#fff" stroke-opacity="0.1" stroke-width="2"/></symbol>')
     for name, w in (("full", 1240), ("half", 590)):
         body.append(f'<symbol id="frame-banner-{name}" viewBox="0 0 {w} 130"><rect x="3" y="3" width="{w - 6}" height="124" rx="32" fill="url(#gPanelSoft)"/>'
                     f'<rect x="3" y="3" width="{w - 6}" height="52" rx="32" fill="url(#gShine)"/>'
@@ -259,6 +262,44 @@ def layout_symbols() -> str:
                 '<rect x="3" y="3" width="1794" height="58" rx="29" fill="none" stroke="url(#gEdge)" stroke-width="2.5"/>'
                 '<path d="M32 3H218L244 32L218 61H32A29 29 0 0 1 32 3Z" fill="url(#gGold)"/>'
                 '<path d="M244 32L218 3M244 32L218 61" stroke="#fff3b8" stroke-width="1.5" opacity="0.7"/></symbol>')
+
+    # ---- Daily Winner Bonus card 1500 x 620: festive plum + gold, ribbon on top, confetti dots, corner stars
+    dots = "".join(
+        f'<circle cx="{x}" cy="{y}" r="{r}" fill="{c}" opacity="0.55"/>'
+        for x, y, r, c in [(120, 150, 5, "#ff9bd5"), (210, 90, 4, "#7be9ff"), (1330, 140, 6, "#ffe08a"), (1400, 230, 4, "#ff9bd5"),
+                           (90, 330, 4, "#34d399"), (1420, 400, 5, "#7be9ff"), (160, 520, 5, "#ffe08a"), (1290, 540, 4, "#ff9bd5"),
+                           (760, 560, 3, "#7be9ff"), (640, 120, 3, "#ffe08a"), (980, 100, 4, "#34d399")]
+    )
+    rays = "".join(
+        f'<path d="M750 330L{750 + 900 * __import__("math").cos(a):.0f} {330 + 900 * __import__("math").sin(a):.0f}L{750 + 900 * __import__("math").cos(a + .1):.0f} {330 + 900 * __import__("math").sin(a + .1):.0f}Z" fill="#ffe08a" opacity="0.045"/>'
+        for a in [i * 0.5236 for i in range(12)]
+    )
+    body.append('<symbol id="frame-daily" viewBox="0 0 1500 620">'
+                '<rect x="8" y="58" width="1484" height="556" rx="56" fill="#000" opacity="0.45" filter="url(#fSoft)"/>'
+                '<rect x="8" y="48" width="1484" height="562" rx="56" fill="url(#gDailyFill)"/>'
+                '<g clip-path="url(#clipDaily)">' + rays + '</g>'
+                '<clipPath id="clipDaily"><rect x="8" y="48" width="1484" height="562" rx="56"/></clipPath>'
+                '<rect x="8" y="48" width="1484" height="150" rx="56" fill="url(#gShine)"/>'
+                + dots +
+                '<rect x="8" y="48" width="1484" height="562" rx="56" fill="none" stroke="url(#gGold)" stroke-width="8" filter="url(#fGlow)"/>'
+                '<rect x="28" y="68" width="1444" height="522" rx="42" fill="none" stroke="#ffe08a" stroke-opacity="0.38" stroke-width="2.5" stroke-dasharray="3 10" stroke-linecap="round"/>'
+                '<path d="M360 8H1140L1180 48L1140 90H360L320 48Z" fill="url(#gDailyRibbon)" stroke="#fff3b8" stroke-width="3" stroke-linejoin="round"/>'
+                '<path d="M360 8H1140L1180 48" fill="none" stroke="#fff" stroke-opacity="0.35" stroke-width="2"/>'
+                + star(78, 130, 26) + star(1422, 130, 26) + star(70, 548, 18) + star(1430, 548, 18) + star(1380, 70, 12) + star(120, 70, 12) +
+                '</symbol>')
+    # ---- "Yesterday's winner" card 520 x 190
+    body.append('<symbol id="frame-yesterday" viewBox="0 0 520 190">'
+                '<rect x="4" y="30" width="512" height="156" rx="34" fill="#000" opacity="0.38" filter="url(#fSoft)"/>'
+                '<rect x="4" y="24" width="512" height="158" rx="34" fill="url(#gYesFill)"/>'
+                '<rect x="4" y="24" width="512" height="64" rx="34" fill="url(#gShine)"/>'
+                '<rect x="4" y="24" width="512" height="158" rx="34" fill="none" stroke="url(#gGold)" stroke-width="3.5"/>'
+                '<path d="M110 2H410L430 24L410 46H110L90 24Z" fill="url(#gGold)" stroke="#fff3b8" stroke-width="1.5" stroke-linejoin="round"/>'
+                + star(488, 60, 10) + star(34, 160, 8) + '</symbol>')
+    body.append('<symbol id="icon-trophy" viewBox="0 0 40 40"><path d="M10 5h20v10a10 10 0 0 1-20 0z" fill="url(#gGold)" stroke="#fff3b8" stroke-width="1.5" stroke-linejoin="round"/>'
+                '<path d="M10 8H4v3a7 7 0 0 0 7 7M30 8h6v3a7 7 0 0 1-7 7" fill="none" stroke="url(#gGold)" stroke-width="3" stroke-linecap="round"/>'
+                '<path d="M20 25v6M13 35h14l-2-4H15z" fill="url(#gGold)" stroke="#fff3b8" stroke-width="1.2" stroke-linejoin="round"/></symbol>')
+    body.append('<symbol id="icon-phone" viewBox="0 0 40 40"><rect x="11" y="3" width="18" height="34" rx="5" fill="url(#gGold)" stroke="#fff3b8" stroke-width="1.5"/>'
+                '<rect x="14" y="8" width="12" height="20" rx="2" fill="#2a1a00"/><circle cx="20" cy="32.5" r="2" fill="#5a3b00"/><path d="M17 18h6M20 15v6" stroke="#ffe08a" stroke-width="2" stroke-linecap="round"/></symbol>')
     body.append('<symbol id="icon-lock" viewBox="0 0 40 40"><rect x="8" y="17" width="24" height="18" rx="5" fill="url(#gGold)"/>'
                 '<path d="M13 17V12a7 7 0 0 1 14 0V17" fill="none" stroke="#fff3b8" stroke-width="4" stroke-linecap="round"/><circle cx="20" cy="26" r="3" fill="#5a3b00"/></symbol>')
     body.append('<symbol id="icon-star" viewBox="0 0 40 40"><path d="M20 3l5 11 12 1.5-9 8 2.6 12L20 29.5 9.4 35.5 12 23.5l-9-8L15 14z" fill="url(#gGold)" stroke="#fff3b8" stroke-width="1.5" stroke-linejoin="round"/></symbol>')

@@ -59,7 +59,7 @@ quiz-live/
 │   ├── 01_API_KEYS_GUIDE.md    # Step 1
 │   └── 02_RENDER_ENV_CHEATSHEET.md   # Step 2
 ├── tools/gen_templates.py      # regenerates the 12 design templates inside ui_templates.svg
-└── tests/                      # smoke_test.py (end-to-end), test_youtube_firebase.py, test_auth_imgbb.py - no keys needed
+└── tests/                      # smoke_test.py (end-to-end), test_youtube_firebase.py, test_auth_imgbb.py, test_daily_winner.py - no keys needed
 ```
 
 Steps 1 and 2 (API keys and the exact Render variable names) are in `docs/`. Steps 4-6 are the code.
@@ -120,6 +120,16 @@ Live-screen URL options: `?transparent=1` (no background) - `?nosound=1` (silent
 - **Scoring:** fastest correct = `POINTS_BASE` + speed bonus; other correct viewers = `POINTS_OTHER_CORRECT`; each viewer's
   **first** answer counts (changing it later is ignored). With `TRACK_ALL_PARTICIPANTS=1` every participant is stored.
   That is one batched Firestore write per question (max 450 viewers); set it to `0` if you hit the free write quota.
+- **Daily Winner (End Live):** every correct answer also feeds a per-day counter (`daily/<date>/players/<id>` in Firestore).
+  Press **End Live & pick Daily Winner** in `/admin` -> the quiz stops, the viewer with the most correct answers that day is chosen
+  (tie -> lower average answer time -> reached the count first) and saved in `daily_winners/<date>` and `winner_meta/latest`.
+  The live screen shows a festive **Daily Winner Bonus Card** (photo, *masked* name like `রা** Ha***`, correct count, recharge bonus,
+  claim steps: stay subscribed + like the live + send your YouTube `@handle` to your Telegram) with fireworks and music (no voice),
+  and the ticker repeats the claim notice for 10 minutes. The real name and channel link are only visible in the admin panel.
+  A second press re-shows the same winner (confirm to recompute). Admin section 5 tracks the recharge: **Pending -> Verified -> Sent**.
+- **Yesterday's winner card:** fixed spot above the live chat; always shows the latest saved winner (label: today / yesterday / latest)
+  with photo, masked name, correct count, date and recharge status. Env: `TIMEZONE`, `DAILY_PRIZE_TEXT`, `TELEGRAM_HANDLE`.
+  Firestore cost: one extra write per correct viewer per question (batched).
 - **Top-3 photos:** only when someone reaches rank 1-3 is *that* photo uploaded to imgbb (`IMGBB_API_KEY`) and cached in
   `leaderboard/{id}.cached`; `leaderboard_meta/top3` tracks the podium. No key = YouTube's own URL is used.
 

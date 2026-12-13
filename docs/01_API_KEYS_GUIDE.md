@@ -102,6 +102,8 @@ Optional: `ADMIN_SESSION_SECRET=<long random text>` signs the login token. If ne
 | `live_config/current` | `videoId`, `videoUrl`, `topic`, `language`, `timerSeconds`, `intermissionSeconds`, `streamDelaySeconds`, `templateMode`, `ticker`, `tickerSpeed` |
 | `leaderboard/{channelId}` | `name`, `points`, `wins`, `correct`, `answers`, `avatarSource`, `cached` (imgbb URL, top-3 only) |
 | `leaderboard_meta/top3` | which players currently hold rank 1-3 |
+| `daily/<date>/players/<id>` | per-day correct count, total answer time (tie-breaker) |
+| `daily_winners/<date>`, `winner_meta/latest` | the Daily Winner record (real name, channel, status) - latest one feeds "Yesterday's winner" |
 | `seen_questions/{hash}` | fingerprint of every asked question -> no repeats, even after a restart |
 
 The server re-reads `live_config/current` every 10 seconds (~8,600 reads/day), well inside the Spark plan's free daily quota.

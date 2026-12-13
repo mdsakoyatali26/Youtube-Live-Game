@@ -8,6 +8,10 @@ Fairness model (important for live streams):
     get their full time, and answers to the *previous* question cannot win the new one.
   * All state lives in one asyncio loop (run a single worker). Persistent data lives in Firebase.
 
+Daily winner: every correct answer also feeds a per-day counter (store.daily_leaders). `end_live` (admin
+"End Live") stops the game, picks the day's best viewer (most correct answers; tie -> lower average answer
+time -> reached the count earlier), stores the record in Firebase and announces it on the live screen.
+
 Scoring: fastest correct viewer = base + speed bonus (and a "win"); every other correct viewer seen in
 the same poll gets POINTS_OTHER_CORRECT; everyone who answered gets their answer counted (TRACK_ALL_PARTICIPANTS).
 """
@@ -17,6 +21,7 @@ import asyncio
 import logging
 import random
 import time
+from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
@@ -25,12 +30,22 @@ from .config import Settings
 from .firebase_client import FirebaseStore
 from .hub import Hub
 from .imgbb import AvatarCache
-from .text_utils import clean_ticker, display_name, extract_video_id, resolve_answer
+from .text_utils import clean_ticker, display_name, extract_video_id, mask_name, resolve_answer
 from .youtube_chat import ChatMessage
 
 log = logging.getLogger("quiz.engine")
 
 TEMPLATE_COUNT = 12  # question/option designs in frontend/assets/ui_templates.svg
+WINNER_STATUSES = ("pending", "verified", "sent")
+
+
+def _tzinfo(name: str):
+    try:
+        from zoneinfo import ZoneInfo
+
+        return ZoneInfo(name)
+    except Exception:  # noqa: BLE001 - tzdata missing: fall back to a fixed offset
+        return timezone(timedelta(hours=6)) if name == "Asia/Dhaka" else timezone.utc
 
 
 def _clean_mode(value: Any, default: str = "rotate") -> str:
@@ -137,6 +152,10 @@ class GameEngine:
         self._last_reveal: dict[str, Any] | None = None
         self._last_winner: dict[str, Any] | None = None
         self._tasks: list[asyncio.Task] = []
+        self._tz = _tzinfo(settings.timezone)
+        self.session_day = ""                       # live day being played (set on Start, cleared by End Live)
+        self.daily_top: list[dict[str, Any]] = []   # today's best viewers (admin panel + tie-break view)
+        self.latest_winner: dict[str, Any] | None = None
 
     # ================================================================== lifecycle
     async def start(self) -> None:
@@ -144,6 +163,8 @@ class GameEngine:
             stored = await asyncio.to_thread(self.store.get_live_config)
             self.config = RuntimeConfig.from_dict(stored, self.s)
             self.top = await asyncio.to_thread(self.store.top_players, 3)
+            self.latest_winner = await asyncio.to_thread(self.store.get_latest_winner)
+            self.daily_top = await asyncio.to_thread(self.store.daily_leaders, self._day(), 5)
         except Exception:  # noqa: BLE001
             log.exception("Could not load stored state; starting with defaults")
         await self.quiz.load_seen()
@@ -231,11 +252,13 @@ class GameEngine:
         if action == "start":
             if not self.running:
                 self.running, self.paused = True, False
+                self.session_day = self.session_day or self.today()
             elif self.paused:
                 await self._set_paused(False)
         elif action == "next":
             if not self.running:
                 self.running, self.paused = True, False
+                self.session_day = self.session_day or self.today()
             else:
                 if self.paused:
                     await self._set_paused(False)
@@ -251,6 +274,8 @@ class GameEngine:
                 await self._set_paused(not self.paused)
         elif action == "reset_round":
             await self._reset_round()
+        elif action == "end_live":
+            await self.end_live()
         else:
             raise ValueError(f"Unknown action: {action}")
 
@@ -258,6 +283,108 @@ class GameEngine:
         await asyncio.to_thread(self.store.reset_leaderboard)
         self.top = []
         await self.hub.broadcast({"type": "leaderboard", "top": self.top})
+
+    # ================================================================== daily winner
+    def today(self) -> str:
+        return datetime.now(self._tz).strftime("%Y-%m-%d")
+
+    def _day(self) -> str:
+        return self.session_day or self.today()
+
+    def public_winner(self, record: dict[str, Any] | None) -> dict[str, Any] | None:
+        """What the (public) live screen may see: masked name, picture, count, date, status. No ids, no real name."""
+        if not record:
+            return None
+        day = str(record.get("day") or "")
+        today = self.today()
+        yesterday = (datetime.now(self._tz) - timedelta(days=1)).strftime("%Y-%m-%d")
+        return {
+            "day": day,
+            "kind": "today" if day == today else "yesterday" if day == yesterday else "last",
+            "name": record.get("maskedName") or "V***",
+            "avatar": record.get("avatar") or "",
+            "dailyCorrect": int(record.get("dailyCorrect") or 0),
+            "status": record.get("status") or "pending",
+            "prize": self.s.daily_prize_text,
+            "telegram": self.s.telegram_handle,
+        }
+
+    def admin_winner(self, record: dict[str, Any] | None) -> dict[str, Any] | None:
+        if not record:
+            return None
+        return {
+            **{k: record.get(k) for k in ("day", "name", "maskedName", "avatar", "dailyCorrect", "avgMs", "status", "note", "channelId", "channelUrl", "decidedAt", "statusUpdatedAt")},
+            "runnersUp": record.get("runnersUp") or [],
+        }
+
+    async def end_live(self, force: bool = False) -> dict[str, Any]:
+        """Admin 'End Live': stops the game, then picks / announces the Daily Winner of this live day."""
+        day = self._day()
+        await self._reset_round()
+        existing = await asyncio.to_thread(self.store.get_daily_winner, day)
+        already = bool(existing) and not force
+        record = existing if already else None
+        if record is None:
+            leaders = await asyncio.to_thread(self.store.daily_leaders, day, 5)
+            if not leaders:
+                self.session_day = ""
+                return {"ok": True, "winner": None, "message": "Nobody answered correctly in this live, so there is no Daily Winner."}
+            top = leaders[0]
+            source = top["avatar"]
+            cached = ""
+            try:
+                cached = await self.avatars.cache_url(top["id"], source)
+            except Exception:  # noqa: BLE001
+                log.warning("Winner avatar caching failed", exc_info=True)
+            channel = top["id"] if top["id"].startswith("UC") else ""
+            record = {
+                "day": day,
+                "channelId": top["id"],
+                "channelUrl": f"https://www.youtube.com/channel/{channel}" if channel else "",
+                "name": display_name(top["name"]),
+                "maskedName": mask_name(top["name"]),
+                "avatar": cached or source,
+                "avatarSource": source,
+                "avatarCached": bool(cached),
+                "dailyCorrect": top["correct"],
+                "avgMs": top["avgMs"],
+                "runnersUp": [
+                    {"maskedName": mask_name(r["name"]), "dailyCorrect": r["correct"], "avgMs": r["avgMs"]} for r in leaders[1:4]
+                ],
+                "status": "pending",
+                "note": "",
+                "decidedAt": time.time(),
+            }
+            await asyncio.to_thread(self.store.save_daily_winner, record)
+        self.latest_winner = record
+        self.session_day = ""
+        await self.announce_winner()
+        return {"ok": True, "winner": self.admin_winner(record), "alreadyDecided": already}
+
+    async def announce_winner(self) -> bool:
+        """(Re)plays the Daily Winner Bonus Card on the live screen."""
+        if not self.latest_winner:
+            return False
+        await self.hub.broadcast({"type": "dailyWinner", "winner": self.public_winner(self.latest_winner)})
+        return True
+
+    async def set_winner_status(self, status: str, note: str = "", day: str | None = None) -> dict[str, Any] | None:
+        if status not in WINNER_STATUSES:
+            raise ValueError("Unknown status")
+        target = day or (self.latest_winner or {}).get("day")
+        if not target:
+            return None
+        record = await asyncio.to_thread(self.store.update_winner_status, target, status, note)
+        if record and (self.latest_winner or {}).get("day") == target:
+            self.latest_winner = record
+            await self.hub.broadcast({"type": "yesterday", "winner": self.public_winner(record)})
+        return self.admin_winner(record)
+
+    async def _refresh_daily(self) -> None:
+        try:
+            self.daily_top = await asyncio.to_thread(self.store.daily_leaders, self._day(), 5)
+        except Exception:  # noqa: BLE001
+            log.warning("Could not refresh daily ranking", exc_info=True)
 
     async def _set_paused(self, paused: bool) -> None:
         self.paused = paused
@@ -451,15 +578,20 @@ class GameEngine:
             if not (correct or self.s.track_all_participants):
                 continue
             pts = points if is_winner else (self.s.points_other_correct if correct else 0)
+            elapsed_ms = int(max(0.0, msg.ts - self.opened_at - self._delay) * 1000)
             entries.append(
-                {"id": channel_id, "name": msg.name, "avatar": msg.avatar, "points": pts, "correct": correct, "win": is_winner}
+                {
+                    "id": channel_id, "name": msg.name, "avatar": msg.avatar, "points": pts,
+                    "correct": correct, "win": is_winner, "elapsedMs": min(elapsed_ms, int(self._duration * 1000) + 5000),
+                }
             )
         if entries:
             try:
-                self.top = await asyncio.to_thread(self.store.record_round, entries)
+                self.top = await asyncio.to_thread(self.store.record_round, entries, self._day())
             except Exception:  # noqa: BLE001
                 log.exception("Could not update leaderboard; continuing")
             asyncio.create_task(self._cache_avatars())
+            asyncio.create_task(self._refresh_daily())
         return others
 
     async def _cache_avatars(self) -> None:
@@ -533,6 +665,7 @@ class GameEngine:
             "paused": self.paused,
             "config": self.config.public(),
             "leaderboard": self.top,
+            "yesterday": self.public_winner(self.latest_winner),
             "serverNow": int(time.time() * 1000),
         }
         if self.question and self.phase in {"question", "reveal"}:
@@ -569,6 +702,17 @@ class GameEngine:
             },
             "chat": self.chat_status,
             "leaderboard": self.top,
+            "daily": {
+                "day": self._day(),
+                "leaders": [
+                    {"rank": r["rank"], "name": display_name(r["name"]), "correct": r["correct"], "avgMs": r["avgMs"]}
+                    for r in self.daily_top
+                ],
+                "winner": self.admin_winner(self.latest_winner),
+                "statuses": list(WINNER_STATUSES),
+                "prize": self.s.daily_prize_text,
+                "telegram": self.s.telegram_handle,
+            },
             "viewers": self.hub.count,
             "services": {
                 "firebase": {"connected": self.store.enabled, "error": self.store.error},

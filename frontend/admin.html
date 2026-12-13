@@ -140,6 +140,7 @@
         <button data-act="next" id="b-next">⏭ Next question</button>
         <button class="gold" data-act="toggle_pause" id="b-pause">⏸ Pause</button>
         <button class="red" data-act="reset_round" id="b-reset">⟲ Reset round</button>
+        <button class="gold" id="b-end" type="button" title="Stops the quiz and picks today's Daily Winner">🏁 End Live &amp; pick Daily Winner</button>
       </div>
       <div class="msg" id="ctl-msg" role="status"></div>
       <h2 style="margin-top:18px">Now playing</h2>
@@ -205,6 +206,41 @@
       </form>
     </section>
 
+    <!-- daily winner -->
+    <section class="card span12">
+      <h2>5 · Daily Winner &amp; recharge bonus</h2>
+      <p class="hint" id="dw-rule">Today's winner = most correct answers in this live. Tie → lower average answer time → reached the count first. Press <b>End Live</b> in section 2 to pick and announce the winner.</p>
+      <div class="row" style="align-items:flex-start;gap:20px">
+        <div style="flex:1;min-width:260px">
+          <label>Today's top viewers (<span id="dw-day"></span>)</label>
+          <ol class="lb" id="dw-board"></ol>
+        </div>
+        <div style="flex:1.3;min-width:300px">
+          <label>Current / latest Daily Winner</label>
+          <div id="dw-empty" class="hint">No Daily Winner has been picked yet.</div>
+          <div id="dw-box" hidden>
+            <div class="vid" style="margin-top:0;gap:14px;align-items:center">
+              <img id="dw-img" alt="" width="64" height="64" style="border-radius:50%;object-fit:cover;background:#0c1230" referrerpolicy="no-referrer">
+              <div style="min-width:0"><b id="dw-name" style="font-size:18px"></b><div class="hint" id="dw-sub" style="margin:2px 0 0"></div></div>
+            </div>
+            <div class="meta" style="margin-top:10px"><span id="dw-chan"></span><span id="dw-claim"></span></div>
+            <form id="dw-form" autocomplete="off" style="margin-top:12px">
+              <div class="row">
+                <div><label for="dw-status">Recharge status</label>
+                  <select id="dw-status"><option value="pending">Pending (waiting for @handle)</option><option value="verified">Verified (subscribed + liked)</option><option value="sent">Sent (recharge done)</option></select></div>
+                <div><label for="dw-note">Note (private, e.g. their @handle / number)</label><input id="dw-note" maxlength="200"></div>
+              </div>
+              <div class="btns" style="margin-top:12px">
+                <button type="submit" class="green">Save status</button>
+                <button type="button" class="ghost" id="dw-show">🎉 Show winner card again</button>
+              </div>
+            </form>
+          </div>
+          <div class="msg" id="dw-msg" role="status"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- leaderboard -->
     <section class="card span6">
       <h2>🏆 Leaderboard (saved in Firebase)</h2>
@@ -228,7 +264,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const KEY = "quizAdminToken2";
-  let token = "", timer = null, dirty = false, firstFill = true;
+  let token = "", timer = null, dirty = false, firstFill = true, dwDirty = false, dwDay = "";
 
   // ---- storage that never throws (private windows, blocked storage) ----
   const store = {
@@ -323,6 +359,31 @@
     catch (err) { say($("ctl-msg"), err.message, "err"); }
     finally { btn.disabled = false; }
   }));
+
+  async function endLive(force) {
+    const r = await api("/end-live", "POST", { force });
+    if (!r.winner) return say($("ctl-msg"), r.message || "No winner.", "err");
+    if (r.alreadyDecided && !force) {
+      say($("ctl-msg"), "A Daily Winner was already picked for this day, so the card was shown again.", "ok");
+      if (confirm("Today's winner already exists. Recalculate it from the latest answers? (OK = recalculate, Cancel = keep)")) return endLive(true);
+    } else say($("ctl-msg"), "Daily Winner picked ✔ " + r.winner.name, "ok");
+    await refresh();
+  }
+  $("b-end").addEventListener("click", async () => {
+    if (!confirm("End the live now? The quiz stops, the Daily Winner is picked from today's correct answers and announced on screen.")) return;
+    $("b-end").disabled = true;
+    try { await endLive(false); } catch (err) { say($("ctl-msg"), err.message, "err"); } finally { $("b-end").disabled = false; }
+  });
+  $("dw-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try { await api("/winner-status", "POST", { status: $("dw-status").value, note: $("dw-note").value, day: dwDay || undefined }); dwDirty = false; say($("dw-msg"), "Saved ✔ The Yesterday's-winner card on the live screen is updated.", "ok"); refresh(); }
+    catch (err) { say($("dw-msg"), err.message, "err"); }
+  });
+  ["dw-status", "dw-note"].forEach((id) => $(id).addEventListener("input", () => { dwDirty = true; }));
+  $("dw-show").addEventListener("click", async () => {
+    try { await api("/show-winner", "POST", {}); say($("dw-msg"), "Card sent to the live screen ✔", "ok"); }
+    catch (err) { say($("dw-msg"), err.message, "err"); }
+  });
 
   $("lb-reset").addEventListener("click", async () => {
     if (!confirm("Delete ALL leaderboard scores permanently?")) return;
@@ -422,6 +483,8 @@
       if (g.winner) w.textContent = "🏅 Fastest: " + g.winner.name + " — “" + g.winner.text + "”";
     }
 
+    renderDaily(s.daily);
+
     const lb = $("lb"); lb.textContent = "";
     if (!s.leaderboard.length) { const li = document.createElement("li"); li.textContent = "No scores yet."; lb.appendChild(li); }
     s.leaderboard.slice(0, 3).forEach((p, i) => {
@@ -431,6 +494,34 @@
       const pt = document.createElement("span"); pt.className = "pt"; pt.textContent = p.points + " pts · " + p.correct + " correct · " + p.wins + " wins";
       li.append(rk, nm, pt); lb.appendChild(li);
     });
+  }
+
+  function renderDaily(d) {
+    if (!d) return;
+    $("dw-day").textContent = d.day;
+    const board = $("dw-board"); board.textContent = "";
+    if (!d.leaders.length) { const li = document.createElement("li"); li.textContent = "No correct answers yet today."; board.appendChild(li); }
+    d.leaders.forEach((p) => {
+      const li = document.createElement("li");
+      const rk = document.createElement("span"); rk.className = "rk"; rk.textContent = String(p.rank);
+      const nm = document.createElement("span"); nm.className = "nm"; nm.textContent = p.name;
+      const pt = document.createElement("span"); pt.className = "pt"; pt.textContent = p.correct + " correct · avg " + (p.avgMs / 1000).toFixed(1) + "s";
+      li.append(rk, nm, pt); board.appendChild(li);
+    });
+    const w = d.winner;
+    $("dw-empty").hidden = !!w; $("dw-box").hidden = !w;
+    if (!w) return;
+    dwDay = w.day;
+    $("dw-img").src = /^https:\/\//.test(w.avatar || "") ? w.avatar : "";
+    $("dw-name").textContent = w.name + "  (" + w.maskedName + " on screen)";
+    $("dw-sub").textContent = w.day + " · " + w.dailyCorrect + " correct answers · avg " + ((w.avgMs || 0) / 1000).toFixed(1) + "s";
+    const chan = $("dw-chan"); chan.textContent = "";
+    if (w.channelUrl) { const a = document.createElement("a"); a.href = w.channelUrl; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "Open YouTube channel ↗"; a.style.color = "var(--cyan)"; chan.appendChild(a); }
+    else chan.textContent = "Channel ID: " + (w.channelId || "?");
+    $("dw-claim").textContent = "Claim: " + (d.prize || "mobile recharge bonus") + (d.telegram ? " · Telegram @" + d.telegram : "");
+    if (!dwDirty && document.activeElement !== $("dw-note") && document.activeElement !== $("dw-status")) {
+      $("dw-status").value = w.status || "pending"; $("dw-note").value = w.note || "";
+    }
   }
 
   async function refresh() {
