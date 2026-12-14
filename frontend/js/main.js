@@ -60,6 +60,8 @@
     // Sequencer: while the winner celebration runs (busy) a new question/loading event is parked in `pending`
     // and released only after the overlay has fully exited and been cleaned up.
     seq: { busy: false, pending: null, gen: 0 },
+    // Start Live opening: while it runs, question/loading events are parked in seq.pending (same slot as the celebration gate)
+    intro: { active: false, timer: 0 },
   };
   const RM = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
   const reduced = () => !!RM.matches;   // evaluated on every use, so a changed OS setting applies at once
@@ -141,6 +143,7 @@
   // ====================================================================== phases
   function showIdle() {
     setPhase("idle");
+    if (S.intro.active) { S.intro.active = false; clearTimeout(S.intro.timer); if (window.Intro) Intro.abort(); }   // operator reset: opening stops at once
     clearWinner(); unlockState();
     enterCalm(1200);
     SvgUI.applyTemplate(FORCE_TPL || 1);
@@ -563,8 +566,9 @@
   function handle(msg) {
     syncClock(msg);
     // Sequential flow: a new question (or its loading screen) never starts while the celebration is still running.
-    if (S.seq.busy && (msg.type === "question" || msg.type === "loading")) { S.seq.pending = msg; return; }
+    if ((S.seq.busy || S.intro.active) && (msg.type === "question" || msg.type === "loading")) { S.seq.pending = msg; return; }
     switch (msg.type) {
+      case "intro": startIntro(msg); break;
       case "snapshot": {
         applyConfig(msg.config);
         S.board = msg.leaderboard || [];
@@ -581,13 +585,7 @@
         break;
       }
       case "config": applyConfig(msg.config); break;
-      case "intro":
-        // Start Live opening. If this screen cannot play it, tell the server so it does not keep waiting for us.
-        window.Intro.play(msg, { lang: S.lang }).then((played) => {
-          if (!played && ws && ws.readyState === 1) ws.send("intro:skip");
-        });
-        break;
-      case "idle": window.Intro.abort(); showIdle(); break;
+      case "idle": showIdle(); break;
       case "loading": showLoading(); break;
       case "question": renderQuestion(msg, false); break;
       case "timer":
@@ -611,6 +609,34 @@
     S.tickerSpeed = cfg.tickerSpeed || 70;
     if (cfg.language && cfg.language !== S.lang) { S.lang = cfg.language; applyLanguage(); if (S.phase === "idle") showIdle(); }
     else renderTicker();
+  }
+
+  function wsSend(obj) { try { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); } catch (_) { /* socket closing: nothing to report */ } }
+
+  // ====================================================================== Start Live opening (see intro.js)
+  /** Opening animation + welcome audio. The server holds the first question back for the same time; anything that
+   *  arrives earlier (question / loading) is parked and released only after the overlay has been fully removed. */
+  function startIntro(msg) {
+    if (!window.Intro || S.intro.active) return;
+    const sid = String(msg.sid || "");
+    S.intro.active = true; S.seq.pending = null;
+    clearTimeout(S.intro.timer);
+    S.intro.timer = setTimeout(endIntro, (msg.durationMs || 19000) + 6000);     // failsafe: the game must never stay parked
+    Intro.start({ sid, durationMs: msg.durationMs, audioMs: msg.audioMs, topic: $("topic-chip").textContent })
+      .then((res) => {
+        // could not play (reduced motion / autoplay blocked): tell the server, which then shortens its wait if every screen says so
+        if (!res.played && !res.aborted && res.reason !== "busy") wsSend({ type: "intro_skip", sid });
+        endIntro();
+      })
+      .catch(() => { wsSend({ type: "intro_skip", sid }); endIntro(); });
+  }
+
+  function endIntro() {
+    clearTimeout(S.intro.timer);
+    if (!S.intro.active) return;
+    S.intro.active = false;
+    const next = S.seq.pending; S.seq.pending = null;
+    if (next) handle(next);
   }
 
   function connect() {
@@ -662,7 +688,10 @@
     setupSoundHint();
     requestAnimationFrame(tickLoop);
     connect();
-    if (params.get("intro") === "preview") setTimeout(() => window.Intro.play({ id: "preview", durationMs: 19000 }, { lang: S.lang, preview: true }), 600);
+    // /?intro=preview plays the opening once, without the server (to check it in OBS before going live)
+    if (params.get("intro") === "preview" && window.Intro) {
+      setTimeout(() => Intro.start({ sid: "preview-" + Date.now(), preview: true, durationMs: 19000, audioMs: 61000, topic: $("topic-chip").textContent }), 800);
+    }
   }
   boot();
 })();

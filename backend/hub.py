@@ -19,10 +19,6 @@ class Hub:
     def count(self) -> int:
         return len(self._clients)
 
-    def has_all(self, votes: set) -> bool:
-        """True when every currently connected live screen is in `votes` (and at least one is connected)."""
-        return bool(self._clients) and self._clients <= votes
-
     async def connect(self, ws: WebSocket) -> bool:
         if len(self._clients) >= self._max:
             await ws.close(code=1013)

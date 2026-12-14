@@ -9,10 +9,6 @@
  *  * "celebrate" is the festive jingle (bells + cheering) played when the fastest correct viewer appears;
  *    the background music dips briefly so it stays clear.
  *
- *  * Start Live opening: AudioPlayer.welcome plays frontend/assets/welcome_live.mp3 (about 61 s). While it plays the
- *    game music is gated off; after the opening animation it continues at ~25 % volume, fades out at ~57 s and then
- *    the normal game music opens again. SFX keep working the whole time.
- *
  *  URL options: ?nosound=1 (silent), ?music=0 (no music), ?vol=0.5 (master volume 0..1)
  */
 (() => {
@@ -24,13 +20,9 @@
   const MUSIC_LEVEL = 0.2;
   const DUCK_LEVEL = 0.07;
 
-  const WELCOME_URL = "/static/assets/welcome_live.mp3";
-  const WELCOME_TAIL_LEVEL = 0.25;   // background volume after the opening animation has left the screen
-  const WELCOME_FADE_AT = 56.6;      // seconds into the file: start fading (before the closing tag of the audio)
-  const WELCOME_FADE_LEN = 1.4;      // ... and stop ~58 s
-
-  let ctx = null, master = null, musicBus = null, musicGate = null, sfxBus = null, noiseBuf = null, welcome = null;
+  let ctx = null, master = null, musicBus = null, sfxBus = null, noiseBuf = null;
   let musicStarted = false, musicTimer = null, mediaMusic = null, duckUntil = 0;
+  let held = false;   // true while the 61 s welcome audio plays: game music + SFX stay silent until it is released
   const overrides = {};
 
   function ensure() {
@@ -40,8 +32,7 @@
     if (!AC) return null;
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = MASTER; master.connect(ctx.destination);
-    musicGate = ctx.createGain(); musicGate.gain.value = 1; musicGate.connect(master);   // closed while the welcome audio plays
-    musicBus = ctx.createGain(); musicBus.gain.value = MUSIC_LEVEL; musicBus.connect(musicGate);
+    musicBus = ctx.createGain(); musicBus.gain.value = held ? 0.0001 : MUSIC_LEVEL; musicBus.connect(master);
     sfxBus = ctx.createGain(); sfxBus.gain.value = 0.9; sfxBus.connect(master);
     return ctx;
   }
@@ -192,7 +183,7 @@
   }
 
   async function startMusic() {
-    if (!MUSIC_ENABLED || musicStarted || !ensure()) return;
+    if (!MUSIC_ENABLED || musicStarted || held || !ensure()) return;
     musicStarted = true;
     try {
       const head = await fetch("/static/assets/audio/background.mp3", { method: "HEAD" });
@@ -211,6 +202,7 @@
 
   // ------------------------------------------------------------------ public API
   async function playSfx(name) {
+    if (held) return;                 // welcome audio is playing
     if (!ensure()) return;
     if (ctx.state === "suspended") { try { await ctx.resume(); } catch (_) {} }
     if (overrides[name] === undefined) {
@@ -231,81 +223,26 @@
   async function unlock() {
     if (!ensure()) return true;
     if (ctx.state === "suspended") { try { await ctx.resume(); } catch (_) {} }
-    if (ctx.state === "running") startMusic();
+    if (ctx.state === "running" && !held) startMusic();
     return ctx.state === "running";
   }
 
-  // ------------------------------------------------------------------ welcome audio (Start Live opening)
-  function gateMusic(open, tau) {
-    if (!ctx || !musicGate) return;
-    musicGate.gain.cancelScheduledValues(ctx.currentTime);
-    musicGate.gain.setTargetAtTime(open ? 1 : 0, ctx.currentTime, tau);
-  }
-
-  /** Ends the welcome audio (fade `fadeSec`), then re-opens the normal game music. Safe to call twice. */
-  function finishWelcome(fadeSec) {
-    const w = welcome;
-    if (!w || w.ending) return;
-    w.ending = true;
-    clearTimeout(w.timer);
-    const done = () => {
-      if (welcome !== w) return;
-      welcome = null;
-      try { w.el.pause(); w.src.disconnect(); w.gain.disconnect(); } catch (_) {}
-      gateMusic(true, 0.4);
-      startMusic();   // no-op when the music is already running behind the gate
-    };
-    if (fadeSec > 0 && ctx) {
-      const now = ctx.currentTime;
-      const level = Math.max(w.gain.gain.value, 0.0001);
-      w.gain.gain.cancelScheduledValues(now);
-      w.gain.gain.setValueAtTime(level, now);
-      w.gain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
-      setTimeout(done, fadeSec * 1000 + 60);
-    } else done();
-  }
-
-  /** Starts the welcome audio. Resolves true when it is really playing, false when it cannot (no file, autoplay blocked, silent). */
-  async function startWelcome(introSeconds, url, offset = 0) {
-    if (!ensure()) return false;
-    if (ctx.state === "suspended") { try { await ctx.resume(); } catch (_) {} }
-    if (ctx.state !== "running") return false;
-    if (welcome) finishWelcome(0);
-    const el = new Audio(url || WELCOME_URL);
-    el.preload = "auto";
-    let src = null, gain = null;
-    try {
-      if (offset > 0) { try { el.currentTime = offset; } catch (_) {} }
-      src = ctx.createMediaElementSource(el);
-      gain = ctx.createGain(); gain.gain.value = 1;
-      src.connect(gain); gain.connect(master);
-      await el.play();
-    } catch (_) {
-      try { el.pause(); if (src) src.disconnect(); if (gain) gain.disconnect(); } catch (__) {}
-      return false;
+  /** hold(true): silence game music + SFX (welcome audio running). hold(false): bring the normal game audio back at once. */
+  function hold(on) {
+    held = !!on;
+    if (ctx && musicBus) {
+      const t = ctx.currentTime;
+      musicBus.gain.cancelScheduledValues(t);
+      musicBus.gain.setTargetAtTime(held ? 0.0001 : MUSIC_LEVEL, t, held ? 0.12 : 0.5);
     }
-    const w = (welcome = { el, src, gain, ending: false, timer: 0 });
-    gateMusic(false, 0.12);
-
-    const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 61;
-    const fadeAt = Math.max(introSeconds + 3, Math.min(WELCOME_FADE_AT, dur - WELCOME_FADE_LEN - 0.2));
-    if (offset >= fadeAt) { finishWelcome(0); return false; }   // too late to be worth starting
-    const t0 = ctx.currentTime - offset, g = gain.gain;       // same timeline as when started on time
-    g.setValueAtTime(offset > introSeconds + 1.2 ? WELCOME_TAIL_LEVEL : 1, ctx.currentTime);
-    g.setValueAtTime(1, t0);
-    g.setValueAtTime(1, t0 + introSeconds);                                        // full volume while the opening animation plays
-    g.linearRampToValueAtTime(WELCOME_TAIL_LEVEL, t0 + introSeconds + 1.2);         // then ~25 % background
-    g.setValueAtTime(WELCOME_TAIL_LEVEL, t0 + fadeAt);
-    g.linearRampToValueAtTime(0.0001, t0 + fadeAt + WELCOME_FADE_LEN);              // smooth fade-out before the outro
-    w.timer = setTimeout(() => finishWelcome(0), (fadeAt + WELCOME_FADE_LEN - offset) * 1000 + 80);
-    el.addEventListener("ended", () => finishWelcome(0), { once: true });
-    return true;
+    if (!held) unlock();             // (re)start the music if it has not started yet
   }
 
   window.AudioPlayer = {
     unlock,
+    hold,
+    get master() { return MASTER; },
     sfx: playSfx,
-    welcome: { start: startWelcome, stop: (fadeSec = 0.6) => finishWelcome(fadeSec), get active() { return !!welcome; } },
     get silent() { return SILENT; },
     get running() { return !!ctx && ctx.state === "running"; },
   };

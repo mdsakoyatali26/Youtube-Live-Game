@@ -21,6 +21,7 @@ import asyncio
 import logging
 import random
 import time
+import uuid
 from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -35,6 +36,9 @@ from .text_utils import clean_ticker, display_name, extract_video_id, mask_name,
 from .youtube_chat import ChatMessage
 
 log = logging.getLogger("quiz.engine")
+
+INTRO_AUDIO = Path(__file__).resolve().parent.parent / "frontend" / "assets" / "welcome_live.mp3"
+INTRO_AUDIO_MS = 61_000                      # length of welcome_live.mp3
 
 TEMPLATE_COUNT = 12  # question/option designs in frontend/assets/ui_templates.svg
 WINNER_STATUSES = ("pending", "verified", "sent")
@@ -155,13 +159,12 @@ class GameEngine:
         self._tasks: list[asyncio.Task] = []
         self._tz = _tzinfo(settings.timezone)
         self.session_day = ""                       # live day being played (set on Start, cleared by End Live)
+        # Start Live opening animation: played once per live session; the first question waits until it is over.
+        self.intro_sid: str | None = None
+        self._intro_until = 0.0                     # time.monotonic() when the opening ends (0 = not running)
+        self._intro_skips: set[int] = set()
         self.daily_top: list[dict[str, Any]] = []   # today's best viewers (admin panel + tie-break view)
         self.latest_winner: dict[str, Any] | None = None
-        # "Start Live" opening: plays once per live session (first Start after boot / after End Live).
-        self.intro_file: Path | None = None        # set by app.py; no file on disk = no intro
-        self.intro_id = 0
-        self._intro_due = False
-        self._intro_votes: set = set()             # live screens that cannot play the opening (see intro_skip_vote)
 
     # ================================================================== lifecycle
     async def start(self) -> None:
@@ -258,13 +261,15 @@ class GameEngine:
         if action == "start":
             if not self.running:
                 self.running, self.paused = True, False
-                self._begin_session()
+                self.session_day = self.session_day or self.today()
+                await self._begin_intro()
             elif self.paused:
                 await self._set_paused(False)
         elif action == "next":
             if not self.running:
                 self.running, self.paused = True, False
-                self._begin_session()
+                self.session_day = self.session_day or self.today()
+                await self._begin_intro()
             else:
                 if self.paused:
                     await self._set_paused(False)
@@ -285,47 +290,40 @@ class GameEngine:
         else:
             raise ValueError(f"Unknown action: {action}")
 
-    # ================================================================== opening (Start Live)
-    def intro_ready(self) -> bool:
-        """The opening animation depends only on INTRO_ENABLED. A missing mp3 just means it plays without sound."""
-        return bool(self.s.intro_enabled)
+    # ================================================================== Start Live opening (animation + welcome audio)
+    def _intro_available(self) -> bool:
+        return bool(self.s.intro_enabled and self.s.intro_seconds > 0 and INTRO_AUDIO.is_file())
 
-    def intro_audio_found(self) -> bool:
-        return bool(self.intro_file is not None and self.intro_file.is_file())
+    async def _begin_intro(self) -> None:
+        """First Start of a live session: tell every live screen to play the opening and hold the first question back.
 
-    def _begin_session(self) -> None:
-        """First Start of a live session (no session_day yet) schedules the opening; Resume / Reset / Next never do."""
-        if not self.session_day:
-            self._intro_due = self.intro_ready()
-        self.session_day = self.session_day or self.today()
+        Runs synchronously up to the broadcast, so the game loop can never start a round before `_intro_until` is set.
+        Without the audio file (or with INTRO_ENABLED=0) nothing is announced and the game starts at once."""
+        if self.intro_sid:                        # same session (pause/resume, refresh, reset round): never a second time
+            return
+        self.intro_sid = uuid.uuid4().hex[:12]
+        if not self._intro_available():
+            return
+        duration_ms = int(self.s.intro_seconds * 1000)
+        self._intro_until = time.monotonic() + duration_ms / 1000
+        self._intro_skips = set()
+        await self.hub.broadcast({"type": "intro", "sid": self.intro_sid, "durationMs": duration_ms, "audioMs": INTRO_AUDIO_MS})
 
-    def intro_skip_vote(self, ws: Any) -> None:
-        """A screen that cannot play the opening asks to skip the wait. The hold ends only when EVERY screen did."""
-        self._intro_votes.add(ws)
+    async def intro_skip(self, client_id: int, sid: str, connected: int) -> None:
+        """A live screen could not play the opening (autoplay blocked / reduced motion). The wait is shortened only
+        when EVERY connected screen says so, so a muted preview tab can never cut the opening short for OBS."""
+        if not self._intro_until or sid != self.intro_sid:
+            return
+        self._intro_skips.add(client_id)
+        if len(self._intro_skips) >= max(1, connected):
+            self._intro_until = 0.0
 
-    async def _play_intro(self, epoch: int) -> None:
-        """Tells the live screens to play the opening and holds the first question until it is over.
-
-        The hold ignores Pause / Next (the overlay would keep playing and a hidden timer would run) and ends early
-        only on Reset / End Live, or when every connected screen reported that it cannot play the opening.
-        """
-        self.intro_id = int(time.time() * 1000)
-        self._intro_votes = set()
-        if not self.intro_audio_found():
-            log.warning("Opening audio file not found (frontend/assets/welcome_live.mp3): the animation plays without sound.")
-        self.phase = "loading"
-        asyncio.create_task(self._prefetch())  # first question is ready the moment the opening ends
-        seconds = self.s.intro_seconds
-        await self.hub.broadcast(
-            {"type": "intro", "id": self.intro_id, "durationMs": seconds * 1000, "audioUrl": "/static/assets/welcome_live.mp3",
-             "audio": self.intro_audio_found()}
-        )
-        end = time.monotonic() + seconds
-        while time.monotonic() < end:
+    async def _wait_intro(self, epoch: int) -> None:
+        while self._intro_until > time.monotonic():
+            if epoch != self._epoch or not self.running:
+                return
             await asyncio.sleep(0.1)
-            if not self.running or epoch != self._epoch or self.hub.has_all(self._intro_votes):
-                break
-        self._skip = False
+        self._intro_until = 0.0
 
     async def reset_leaderboard(self) -> None:
         await asyncio.to_thread(self.store.reset_leaderboard)
@@ -369,6 +367,7 @@ class GameEngine:
         """Admin 'End Live': stops the game, then picks / announces the Daily Winner of this live day."""
         day = self._day()
         await self._reset_round()
+        self.intro_sid = None                   # the next Start Live (a new session) plays the opening again
         existing = await asyncio.to_thread(self.store.get_daily_winner, day)
         already = bool(existing) and not force
         record = existing if already else None
@@ -443,6 +442,7 @@ class GameEngine:
         self.running = False
         self.paused = False
         self._skip = False
+        self._intro_until = 0.0                 # a reset also ends a running opening
         self.phase = "idle"
         self.question = None
         self.question_number = 0
@@ -519,11 +519,9 @@ class GameEngine:
 
     async def _play_one(self) -> None:
         epoch = self._epoch
-        if self._intro_due:
-            self._intro_due = False
-            await self._play_intro(epoch)
-            if epoch != self._epoch or not self.running:
-                return
+        await self._wait_intro(epoch)           # opening animation first; no loading screen / timer / question during it
+        if epoch != self._epoch or not self.running:
+            return
         self.phase = "loading"
         await self.hub.broadcast({"type": "loading"})
         q = await self.quiz.next_question(self.config.topic, self.config.language)

@@ -8,6 +8,7 @@ Run ONE process only: game state lives in memory. Persistent data lives in Fireb
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -52,7 +53,6 @@ async def lifespan(app: FastAPI):
     quiz = QuizService(settings, store)
     avatars = AvatarCache(settings, store)
     engine = GameEngine(settings, store, quiz, hub, avatars)
-    engine.intro_file = FRONTEND_DIR / "assets" / "welcome_live.mp3"  # opening audio; missing file = no intro
     poller = YouTubeChatPoller(settings, engine.on_chat_messages, engine.should_poll_chat, engine.set_chat_status)
     engine.on_video_change = poller.set_video
 
@@ -94,8 +94,6 @@ async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "no-referrer")  # lets YouTube avatars load
-    if request.url.path.startswith("/static/") and request.url.path.endswith((".js", ".css", ".html")):
-        response.headers["Cache-Control"] = "no-cache"  # always revalidate (ETag): a stale main.js would ignore the intro event
     if request.url.path in {"/admin", "/admin.html"}:
         response.headers["Cache-Control"] = "no-store"
     return response
@@ -126,9 +124,14 @@ async def live_socket(ws: WebSocket) -> None:
     try:
         await hub.send(ws, ws.app.state.engine.snapshot())
         while True:
-            text = await ws.receive_text()  # clients only listen (+ keep-alive pings); this keeps the socket open
-            if text == "intro:skip":  # this screen cannot play the opening (no autoplay / reduced motion)
-                ws.app.state.engine.intro_skip_vote(ws)
+            raw = await ws.receive_text()  # clients only listen (+ keep-alive pings) - and may report "intro_skip"
+            if raw.startswith("{"):
+                try:
+                    msg = json.loads(raw)
+                    if isinstance(msg, dict) and msg.get("type") == "intro_skip":
+                        await ws.app.state.engine.intro_skip(id(ws), str(msg.get("sid", ""))[:32], hub.count)
+                except ValueError:
+                    pass
     except WebSocketDisconnect:
         pass
     except Exception:  # noqa: BLE001
