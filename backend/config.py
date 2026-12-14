@@ -89,6 +89,9 @@ class Settings:
     # Moderation / logging
     blocked_words: tuple[str, ...]
     log_level: str
+    # "Start Live" opening animation + welcome audio (frontend/assets/welcome_live.mp3)
+    intro_enabled: bool = True
+    intro_seconds: int = 19
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -133,6 +136,8 @@ class Settings:
                 w.strip().casefold() for w in _env("BLOCKED_WORDS").split(",") if w.strip()
             ),
             log_level=_env("LOG_LEVEL", "INFO"),
+            intro_enabled=_flag("INTRO_ENABLED", True),
+            intro_seconds=_int("INTRO_SECONDS", 19, 18, 20),
         )
 
     # ---- convenience flags used by the admin status panel ----

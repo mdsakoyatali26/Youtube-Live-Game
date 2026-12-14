@@ -29,6 +29,10 @@ services:
         sync: false
       - key: TIMEZONE
         value: Asia/Dhaka
+      - key: INTRO_ENABLED
+        value: "1"
+      - key: INTRO_SECONDS
+        value: "19"
       - key: FIREBASE_WEB_API_KEY
         sync: false
       - key: ADMIN_EMAILS

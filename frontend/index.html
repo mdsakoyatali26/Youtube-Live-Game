@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/intro.css">
 </head>
 <body>
 <div id="viewport">
@@ -154,6 +155,32 @@
     </footer>
 
     <svg id="fx" viewBox="0 0 1920 1080" aria-hidden="true"></svg>
+
+    <!-- ===== "Start Live" opening animation (pure HTML/CSS/JS, no video). Shown by js/intro.js together with welcome_live.mp3 ===== -->
+    <section id="intro" aria-hidden="true">
+      <div class="in-bg"></div>
+      <div class="in-rays"></div>
+      <div class="in-sparks" id="in-sparks"></div>
+      <div class="in-center">
+        <div class="in-logo-wrap">
+          <svg class="in-ring" viewBox="0 0 560 560" aria-hidden="true">
+            <defs>
+              <linearGradient id="inGold" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#fff0b3"/><stop offset=".5" stop-color="#f6c232"/><stop offset="1" stop-color="#b9831a"/>
+              </linearGradient>
+            </defs>
+            <circle class="ring-a" cx="280" cy="280" r="268" fill="none" stroke="url(#inGold)" stroke-width="3" stroke-dasharray="6 14" stroke-linecap="round"/>
+            <circle class="ring-b" cx="280" cy="280" r="250" fill="none" stroke="url(#inGold)" stroke-width="2" stroke-dasharray="120 60 30 60" opacity=".7"/>
+          </svg>
+          <img class="in-logo" src="/static/assets/logo/quizvault-live-logo-1024.png" width="420" height="420" alt="" decoding="async">
+        </div>
+        <h1 class="in-title"><span class="w1">QuizVault</span> <span class="w2">Live</span></h1>
+        <div class="in-line"></div>
+        <p class="in-tag" id="in-tag"></p>
+        <p class="in-handle">@QuizVaultLive</p>
+      </div>
+      <div class="in-sweep"></div>
+    </section>
   </div>
 </div>
 
@@ -161,6 +188,7 @@
 
 <script src="/static/js/svg_controller.js"></script>
 <script src="/static/js/audio_player.js"></script>
+<script src="/static/js/intro.js"></script>
 <script src="/static/js/main.js"></script>
 </body>
 </html>

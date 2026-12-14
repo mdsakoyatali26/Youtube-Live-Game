@@ -38,6 +38,8 @@ You never edit any code - the app reads these at start-up.
 | `DEFAULT_STREAM_DELAY_SECONDS` | `6` | Seconds viewers lag behind your encoder (see README, "Fairness") |
 | `POINTS_BASE`, `POINTS_SPEED_BONUS` | `10`, `10` | Winner gets base + up to bonus for speed |
 | `QUIZ_BATCH_SIZE` | `5` | Questions fetched per AI request |
+| `INTRO_ENABLED` | `1` | `0` turns the **Start Live** opening animation + welcome audio off |
+| `INTRO_SECONDS` | `19` | Length of the opening animation = how long the first question waits (18-20) |
 | `BLOCKED_WORDS` | empty | Extra comma-separated words to hide from the chat |
 | `YT_MIN_POLL_MS` | `5000` | Fastest chat polling (raise to save YouTube quota) |
 | `YT_POLL_ONLY_WHEN_ACTIVE` | `1` | Poll chat only while a question is open |

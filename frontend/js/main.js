@@ -581,7 +581,13 @@
         break;
       }
       case "config": applyConfig(msg.config); break;
-      case "idle": showIdle(); break;
+      case "intro":
+        // Start Live opening. If this screen cannot play it, tell the server so it does not keep waiting for us.
+        window.Intro.play(msg, { lang: S.lang }).then((played) => {
+          if (!played && ws && ws.readyState === 1) ws.send("intro:skip");
+        });
+        break;
+      case "idle": window.Intro.abort(); showIdle(); break;
       case "loading": showLoading(); break;
       case "question": renderQuestion(msg, false); break;
       case "timer":
@@ -656,6 +662,7 @@
     setupSoundHint();
     requestAnimationFrame(tickLoop);
     connect();
+    if (params.get("intro") === "preview") setTimeout(() => window.Intro.play({ id: "preview", durationMs: 19000 }, { lang: S.lang, preview: true }), 600);
   }
   boot();
 })();

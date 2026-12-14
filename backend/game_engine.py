@@ -23,6 +23,7 @@ import random
 import time
 from datetime import datetime, timedelta, timezone
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any, Callable
 
 from .ai_quiz import Question, QuizService
@@ -156,6 +157,11 @@ class GameEngine:
         self.session_day = ""                       # live day being played (set on Start, cleared by End Live)
         self.daily_top: list[dict[str, Any]] = []   # today's best viewers (admin panel + tie-break view)
         self.latest_winner: dict[str, Any] | None = None
+        # "Start Live" opening: plays once per live session (first Start after boot / after End Live).
+        self.intro_file: Path | None = None        # set by app.py; no file on disk = no intro
+        self.intro_id = 0
+        self._intro_due = False
+        self._intro_votes: set = set()             # live screens that cannot play the opening (see intro_skip_vote)
 
     # ================================================================== lifecycle
     async def start(self) -> None:
@@ -252,13 +258,13 @@ class GameEngine:
         if action == "start":
             if not self.running:
                 self.running, self.paused = True, False
-                self.session_day = self.session_day or self.today()
+                self._begin_session()
             elif self.paused:
                 await self._set_paused(False)
         elif action == "next":
             if not self.running:
                 self.running, self.paused = True, False
-                self.session_day = self.session_day or self.today()
+                self._begin_session()
             else:
                 if self.paused:
                     await self._set_paused(False)
@@ -278,6 +284,41 @@ class GameEngine:
             await self.end_live()
         else:
             raise ValueError(f"Unknown action: {action}")
+
+    # ================================================================== opening (Start Live)
+    def intro_ready(self) -> bool:
+        return bool(self.s.intro_enabled and self.intro_file is not None and self.intro_file.is_file())
+
+    def _begin_session(self) -> None:
+        """First Start of a live session (no session_day yet) schedules the opening; Resume / Reset / Next never do."""
+        if not self.session_day:
+            self._intro_due = self.intro_ready()
+        self.session_day = self.session_day or self.today()
+
+    def intro_skip_vote(self, ws: Any) -> None:
+        """A screen that cannot play the opening asks to skip the wait. The hold ends only when EVERY screen did."""
+        self._intro_votes.add(ws)
+
+    async def _play_intro(self, epoch: int) -> None:
+        """Tells the live screens to play the opening and holds the first question until it is over.
+
+        The hold ignores Pause / Next (the overlay would keep playing and a hidden timer would run) and ends early
+        only on Reset / End Live, or when every connected screen reported that it cannot play the opening.
+        """
+        self.intro_id = int(time.time() * 1000)
+        self._intro_votes = set()
+        self.phase = "loading"
+        asyncio.create_task(self._prefetch())  # first question is ready the moment the opening ends
+        seconds = self.s.intro_seconds
+        await self.hub.broadcast(
+            {"type": "intro", "id": self.intro_id, "durationMs": seconds * 1000, "audioUrl": "/static/assets/welcome_live.mp3"}
+        )
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            await asyncio.sleep(0.1)
+            if not self.running or epoch != self._epoch or self.hub.has_all(self._intro_votes):
+                break
+        self._skip = False
 
     async def reset_leaderboard(self) -> None:
         await asyncio.to_thread(self.store.reset_leaderboard)
@@ -471,6 +512,11 @@ class GameEngine:
 
     async def _play_one(self) -> None:
         epoch = self._epoch
+        if self._intro_due:
+            self._intro_due = False
+            await self._play_intro(epoch)
+            if epoch != self._epoch or not self.running:
+                return
         self.phase = "loading"
         await self.hub.broadcast({"type": "loading"})
         q = await self.quiz.next_question(self.config.topic, self.config.language)

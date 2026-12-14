@@ -52,14 +52,15 @@ quiz-live/
 │   ├── index.html              # PART A - live screen (1920x1080 stage, scales to any size)
 │   ├── admin.html              # PART B - admin panel
 │   ├── assets/ui_templates.svg # all SVG frames, medals, badges, icons
+│   ├── assets/welcome_live.mp3 # ~61 s welcome audio of the "Start Live" opening (see D3)
 │   ├── assets/audio/           # optional own music / sound effects (README inside)
-│   ├── css/style.css
-│   └── js/{main.js, svg_controller.js, audio_player.js}
+│   ├── css/style.css, css/intro.css
+│   └── js/{main.js, svg_controller.js, audio_player.js, intro.js}   (+ css/intro.css = opening animation)
 ├── docs/
 │   ├── 01_API_KEYS_GUIDE.md    # Step 1
 │   └── 02_RENDER_ENV_CHEATSHEET.md   # Step 2
 ├── tools/gen_templates.py      # regenerates the 12 design templates inside ui_templates.svg
-└── tests/                      # smoke_test.py (end-to-end), test_youtube_firebase.py, test_auth_imgbb.py, test_daily_winner.py - no keys needed
+└── tests/                      # smoke_test.py (end-to-end), test_youtube_firebase.py, test_auth_imgbb.py, test_daily_winner.py, test_intro.py - no keys needed
 ```
 
 Steps 1 and 2 (API keys and the exact Render variable names) are in `docs/`. Steps 4-6 are the code.
@@ -141,6 +142,24 @@ Live-screen URL options: `?transparent=1` (no background) - `?nosound=1` (silent
   Regenerate the sheet after editing symbols with `python tools/gen_templates.py`.
 - **Top-3 photos:** only when someone reaches rank 1-3 is *that* photo uploaded to imgbb (`IMGBB_API_KEY`) and cached in
   `leaderboard/{id}.cached`; `leaderboard_meta/top3` tracks the podium. No key = YouTube's own URL is used.
+
+### D3. "Start Live" opening animation + welcome audio
+Pressing **Start** in `/admin` for the **first time in a live session** (first Start after the server boots, or after **End Live**)
+plays a code-only opening on the live screen - no video file: QuizVault Live logo, name, deep-navy / metallic-gold light sweep, sparks and
+rotating rays - together with `frontend/assets/welcome_live.mp3` (~61 s).
+- **Where is the mp3?** `frontend/assets/welcome_live.mp3`. Replace the file to change the audio; delete it to switch the opening off.
+- **First question waits:** the backend holds the first question (and its timer) for `INTRO_SECONDS` (default 19, allowed 18-20) while the
+  animation runs. Pause / Next cannot cut it short; **Reset round** and **End Live** end it at once. The first question is prepared in the background meanwhile.
+- **Exit + audio tail:** after those seconds the animation leaves with a light swipe and the quiz starts. The audio does **not** stop: it drops to
+  ~25 % and keeps playing softly, fades out at ~57 s (stops ~58 s, before the closing tag of the file) and then the normal game music
+  (and all SFX, which keep working the whole time) is back. There is no voice/TTS anywhere in the quiz itself.
+- **Once per session:** a page refresh, **Reset round -> Start** or the next question never plays it again (`sessionStorage` + backend flag).
+  **End Live -> Start** begins a new session and plays it again.
+- **Safe fallbacks (no error, the game just starts):** no `welcome_live.mp3`, browser autoplay blocked, `?nosound=1`, or `prefers-reduced-motion`.
+  A screen that cannot play it tells the backend (`intro:skip`); the backend stops waiting once **every** connected screen did. OBS plays audio automatically;
+  in a normal browser tab click the page once before pressing Start.
+- Switches: `INTRO_ENABLED=0` (off), `INTRO_SECONDS`. Preview the animation without the backend: open `/?intro=preview`.
+- With `?transparent=1` the opening has no background, so logo and title float over your stream.
 
 ### E. Fairness (read this once)
 - The winner is chosen by the **timestamp YouTube stamps on each comment**, not by when the server downloaded it, so polling

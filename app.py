@@ -52,6 +52,7 @@ async def lifespan(app: FastAPI):
     quiz = QuizService(settings, store)
     avatars = AvatarCache(settings, store)
     engine = GameEngine(settings, store, quiz, hub, avatars)
+    engine.intro_file = FRONTEND_DIR / "assets" / "welcome_live.mp3"  # opening audio; missing file = no intro
     poller = YouTubeChatPoller(settings, engine.on_chat_messages, engine.should_poll_chat, engine.set_chat_status)
     engine.on_video_change = poller.set_video
 
@@ -123,7 +124,9 @@ async def live_socket(ws: WebSocket) -> None:
     try:
         await hub.send(ws, ws.app.state.engine.snapshot())
         while True:
-            await ws.receive_text()  # clients only listen (+ keep-alive pings); this keeps the socket open
+            text = await ws.receive_text()  # clients only listen (+ keep-alive pings); this keeps the socket open
+            if text == "intro:skip":  # this screen cannot play the opening (no autoplay / reduced motion)
+                ws.app.state.engine.intro_skip_vote(ws)
     except WebSocketDisconnect:
         pass
     except Exception:  # noqa: BLE001
