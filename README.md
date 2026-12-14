@@ -147,7 +147,7 @@ Live-screen URL options: `?transparent=1` (no background) - `?nosound=1` (silent
 Pressing **Start** in `/admin` for the **first time in a live session** (first Start after the server boots, or after **End Live**)
 plays a code-only opening on the live screen - no video file: QuizVault Live logo, name, deep-navy / metallic-gold light sweep, sparks and
 rotating rays - together with `frontend/assets/welcome_live.mp3` (~61 s).
-- **Where is the mp3?** `frontend/assets/welcome_live.mp3`. Replace the file to change the audio; delete it to switch the opening off.
+- **Where is the mp3?** `frontend/assets/welcome_live.mp3`. Replace it to change the audio. Switch the whole opening off with `INTRO_ENABLED=0`. Check the server log for "Opening audio file not found" if you hear nothing.
 - **First question waits:** the backend holds the first question (and its timer) for `INTRO_SECONDS` (default 19, allowed 18-20) while the
   animation runs. Pause / Next cannot cut it short; **Reset round** and **End Live** end it at once. The first question is prepared in the background meanwhile.
 - **Exit + audio tail:** after those seconds the animation leaves with a light swipe and the quiz starts. The audio does **not** stop: it drops to
@@ -155,9 +155,10 @@ rotating rays - together with `frontend/assets/welcome_live.mp3` (~61 s).
   (and all SFX, which keep working the whole time) is back. There is no voice/TTS anywhere in the quiz itself.
 - **Once per session:** a page refresh, **Reset round -> Start** or the next question never plays it again (`sessionStorage` + backend flag).
   **End Live -> Start** begins a new session and plays it again.
-- **Safe fallbacks (no error, the game just starts):** no `welcome_live.mp3`, browser autoplay blocked, `?nosound=1`, or `prefers-reduced-motion`.
-  A screen that cannot play it tells the backend (`intro:skip`); the backend stops waiting once **every** connected screen did. OBS plays audio automatically;
-  in a normal browser tab click the page once before pressing Start.
+- **Safe fallbacks (no error):** the **animation always plays**; the sound is optional. No `welcome_live.mp3`, autoplay blocked or `?nosound=1` = silent animation
+  (if autoplay is blocked, the first click on the page starts the audio from the matching second). Only `prefers-reduced-motion` skips the animation:
+  that screen tells the backend (`intro:skip`) and the backend stops waiting once **every** connected screen did. OBS plays audio automatically.
+  The live screen's JS/CSS are always revalidated (`Cache-Control: no-cache`), so an old cached `main.js` can never ignore the opening.
 - Switches: `INTRO_ENABLED=0` (off), `INTRO_SECONDS`. Preview the animation without the backend: open `/?intro=preview`.
 - With `?transparent=1` the opening has no background, so logo and title float over your stream.
 

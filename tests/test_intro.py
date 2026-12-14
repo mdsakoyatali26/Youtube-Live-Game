@@ -1,6 +1,6 @@
 """Start Live opening tests (no API keys, no network): python tests/test_intro.py
 
-Covers: the opening is scheduled only for the FIRST Start of a live session and only when welcome_live.mp3 exists,
+Covers: the opening is scheduled only for the FIRST Start of a live session (a missing welcome_live.mp3 = no sound, still animated),
 the first question is held back until it is over, Pause/Next cannot cut the hold short, Reset/End Live end it,
 the "intro:skip" vote ends the wait only when EVERY connected screen cannot play it, and a normal question follows.
 """
@@ -87,9 +87,10 @@ async def until(pred, timeout: float = 6.0) -> bool:
 
 async def main() -> None:
     print("opening is scheduled only when it can play")
-    e, _, _ = await make_engine(1, with_file=False)
-    check("no audio file -> no intro", not e.intro_ready())
-    await e.command("start"); check("no audio file -> nothing scheduled", e._intro_due is False)
+    e, _, ws = await make_engine(1, with_file=False)
+    check("no audio file -> the animation still plays (without sound)", e.intro_ready() and not e.intro_audio_found())
+    await e.command("start")
+    check("no audio file -> intro event says audio=False", await until(lambda: "intro" in ws.kinds(), 2) and next(x for x in ws.events if x["type"] == "intro")["audio"] is False)
     await e.stop()
     e, _, _ = await make_engine(1, with_file=True, enabled=False)
     check("INTRO_ENABLED=0 -> no intro", not e.intro_ready())

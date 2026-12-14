@@ -94,6 +94,8 @@ async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "no-referrer")  # lets YouTube avatars load
+    if request.url.path.startswith("/static/") and request.url.path.endswith((".js", ".css", ".html")):
+        response.headers["Cache-Control"] = "no-cache"  # always revalidate (ETag): a stale main.js would ignore the intro event
     if request.url.path in {"/admin", "/admin.html"}:
         response.headers["Cache-Control"] = "no-store"
     return response

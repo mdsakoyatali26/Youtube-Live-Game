@@ -4,8 +4,9 @@
  * question for that long. This module plays the HTML/CSS animation (css/intro.css) together with
  * frontend/assets/welcome_live.mp3 (see AudioPlayer.welcome) and removes everything again at the end.
  *
- * It resolves false - and the caller tells the backend it can stop waiting - when the opening cannot play:
- *   * prefers-reduced-motion is on,   * the audio file is missing / autoplay is blocked / ?nosound=1.
+ * The animation always runs (the audio is a bonus): a missing mp3, blocked autoplay or ?nosound=1 only mean "no sound".
+ * If autoplay is blocked, the first click / key press on the page starts the audio from the matching position.
+ * It resolves false - and the caller tells the backend it can stop waiting - only when prefers-reduced-motion is on.
  * It never throws, and it never plays twice for the same session id (sessionStorage guards a refresh).
  *
  * Preview without a backend:  /?intro=preview  (plays the animation once; audio only if the browser allows it).
@@ -17,7 +18,7 @@
   const KEY = "qv_intro_played";
   const TAGS = { bn: "লাইভ কুইজ শো", en: "THE LIVE QUIZ SHOW" };
 
-  let timers = [], active = false, done = null;
+  let timers = [], active = false, done = null, lateOff = null;
   const RM = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 
   const store = {
@@ -53,8 +54,23 @@
       if (host) host.textContent = "";
     }
     active = false;
+    if (lateOff) { lateOff(); lateOff = null; }                       // opening is over: a later click must not start the audio
     const resolve = done; done = null;
     if (resolve) resolve();
+  }
+
+  /** Autoplay was blocked: the first user gesture while the opening is on screen starts the audio from the right second. */
+  function armLateAudio(totalMs, url, t0) {
+    const events = ["pointerdown", "keydown", "touchstart"];
+    const off = () => events.forEach((ev) => removeEventListener(ev, onGesture, true));
+    const onGesture = async () => {
+      off();
+      if (!active) return;
+      const elapsed = (performance.now() - t0) / 1000;
+      try { await window.AudioPlayer.unlock(); await window.AudioPlayer.welcome.start(totalMs / 1000, url, elapsed); } catch (_) {}
+    };
+    events.forEach((ev) => addEventListener(ev, onGesture, { capture: true }));
+    lateOff = off;
   }
 
   /** Quick exit (Reset round / End Live while the opening is on screen). */
@@ -69,22 +85,23 @@
   /**
    * @param {{id:any, durationMs:number, audioUrl?:string}} msg
    * @param {{lang?:string, preview?:boolean}} opts
-   * @returns {Promise<boolean>} true = the opening ran (or already ran for this id); false = it cannot play
+   * @returns {Promise<boolean>} true = the opening ran (or already ran for this id); false = skipped (reduced motion)
    */
   async function play(msg, opts = {}) {
     try {
       if (!root || active) return true;
       const id = String(msg.id);
       if (!opts.preview && store.get() === id) return true;           // same session: never twice (refresh, duplicate event)
-      if (RM.matches) return false;                                   // reduced motion: straight to the game
+      if (RM.matches) return false;                                   // reduced motion: straight to the game (backend is told)
       const total = Math.max(8000, Math.min(30000, Number(msg.durationMs) || 19000));
 
-      let audioOk = false;
-      try { audioOk = await window.AudioPlayer.welcome.start(total / 1000, msg.audioUrl); } catch (_) { audioOk = false; }
-      if (!audioOk && !opts.preview) return false;                    // no file / autoplay blocked: straight to the game
-      if (!opts.preview) store.set(id);
-
       active = true;
+      if (!opts.preview) store.set(id);
+      const t0 = performance.now();
+      // Audio never blocks the picture: it starts in parallel; if the browser refuses, the first click starts it later.
+      Promise.resolve().then(() => window.AudioPlayer.welcome.start(total / 1000, msg.audioUrl)).catch(() => false).then((ok) => {
+        if (!ok && active && msg.audio !== false) armLateAudio(total, msg.audioUrl, t0);
+      });
       document.getElementById("in-tag").textContent = TAGS[opts.lang] || TAGS.bn;
       buildSparks();
       root.classList.remove("run", "leave");

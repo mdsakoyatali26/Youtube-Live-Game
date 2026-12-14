@@ -287,7 +287,11 @@ class GameEngine:
 
     # ================================================================== opening (Start Live)
     def intro_ready(self) -> bool:
-        return bool(self.s.intro_enabled and self.intro_file is not None and self.intro_file.is_file())
+        """The opening animation depends only on INTRO_ENABLED. A missing mp3 just means it plays without sound."""
+        return bool(self.s.intro_enabled)
+
+    def intro_audio_found(self) -> bool:
+        return bool(self.intro_file is not None and self.intro_file.is_file())
 
     def _begin_session(self) -> None:
         """First Start of a live session (no session_day yet) schedules the opening; Resume / Reset / Next never do."""
@@ -307,11 +311,14 @@ class GameEngine:
         """
         self.intro_id = int(time.time() * 1000)
         self._intro_votes = set()
+        if not self.intro_audio_found():
+            log.warning("Opening audio file not found (frontend/assets/welcome_live.mp3): the animation plays without sound.")
         self.phase = "loading"
         asyncio.create_task(self._prefetch())  # first question is ready the moment the opening ends
         seconds = self.s.intro_seconds
         await self.hub.broadcast(
-            {"type": "intro", "id": self.intro_id, "durationMs": seconds * 1000, "audioUrl": "/static/assets/welcome_live.mp3"}
+            {"type": "intro", "id": self.intro_id, "durationMs": seconds * 1000, "audioUrl": "/static/assets/welcome_live.mp3",
+             "audio": self.intro_audio_found()}
         )
         end = time.monotonic() + seconds
         while time.monotonic() < end:

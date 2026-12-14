@@ -266,7 +266,7 @@
   }
 
   /** Starts the welcome audio. Resolves true when it is really playing, false when it cannot (no file, autoplay blocked, silent). */
-  async function startWelcome(introSeconds, url) {
+  async function startWelcome(introSeconds, url, offset = 0) {
     if (!ensure()) return false;
     if (ctx.state === "suspended") { try { await ctx.resume(); } catch (_) {} }
     if (ctx.state !== "running") return false;
@@ -275,6 +275,7 @@
     el.preload = "auto";
     let src = null, gain = null;
     try {
+      if (offset > 0) { try { el.currentTime = offset; } catch (_) {} }
       src = ctx.createMediaElementSource(el);
       gain = ctx.createGain(); gain.gain.value = 1;
       src.connect(gain); gain.connect(master);
@@ -288,13 +289,15 @@
 
     const dur = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 61;
     const fadeAt = Math.max(introSeconds + 3, Math.min(WELCOME_FADE_AT, dur - WELCOME_FADE_LEN - 0.2));
-    const t0 = ctx.currentTime, g = gain.gain;
+    if (offset >= fadeAt) { finishWelcome(0); return false; }   // too late to be worth starting
+    const t0 = ctx.currentTime - offset, g = gain.gain;       // same timeline as when started on time
+    g.setValueAtTime(offset > introSeconds + 1.2 ? WELCOME_TAIL_LEVEL : 1, ctx.currentTime);
     g.setValueAtTime(1, t0);
     g.setValueAtTime(1, t0 + introSeconds);                                        // full volume while the opening animation plays
     g.linearRampToValueAtTime(WELCOME_TAIL_LEVEL, t0 + introSeconds + 1.2);         // then ~25 % background
     g.setValueAtTime(WELCOME_TAIL_LEVEL, t0 + fadeAt);
     g.linearRampToValueAtTime(0.0001, t0 + fadeAt + WELCOME_FADE_LEN);              // smooth fade-out before the outro
-    w.timer = setTimeout(() => finishWelcome(0), (fadeAt + WELCOME_FADE_LEN) * 1000 + 80);
+    w.timer = setTimeout(() => finishWelcome(0), (fadeAt + WELCOME_FADE_LEN - offset) * 1000 + 80);
     el.addEventListener("ended", () => finishWelcome(0), { once: true });
     return true;
   }
