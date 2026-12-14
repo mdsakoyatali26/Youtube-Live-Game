@@ -18,7 +18,7 @@ from pathlib import Path
 
 SHEET = Path(__file__).resolve().parent.parent / "frontend" / "assets" / "ui_templates.svg"
 BEGIN, END = "<!-- BEGIN GENERATED TEMPLATES -->", "<!-- END GENERATED TEMPLATES -->"
-REPLACED = ["frame-podium-gold", "frame-podium-silver", "frame-podium-bronze", "ring-gold", "ring-silver", "ring-bronze", "ring-royal", "frame-chat", "frame-banner-full", "frame-banner-half", "frame-winner", "frame-daily", "frame-yesterday", "icon-trophy", "icon-phone"]  # re-created below with new sizes
+REPLACED = ["frame-podium-gold", "frame-podium-silver", "frame-podium-bronze", "ring-gold", "ring-silver", "ring-bronze", "ring-royal", "sq-gold", "sq-silver", "sq-bronze", "sq-royal", "frame-chat", "frame-banner-full", "frame-banner-half", "frame-winner", "frame-daily", "frame-yesterday", "icon-trophy", "icon-phone"]  # re-created below with new sizes
 QW, QH, OW, OH = 1240, 260, 610, 108
 
 
@@ -253,14 +253,18 @@ def layout_symbols() -> str:
                 '<path d="M604 22l4 11 11 4-11 4-4 11-4-11-11-4 11-4z" fill="url(#gGold)" opacity="0.9"/></symbol>')
     # big pop-out winner card 1240 x 320 (ribbon on top)
     star = lambda x, y, s: f'<path d="M{x} {y - s}l{s * .28} {s * .72} {s * .72} {s * .28}-{s * .72} {s * .28}-{s * .28} {s * .72}-{s * .28}-{s * .72}-{s * .72}-{s * .28} {s * .72}-{s * .28}z" fill="url(#gGold)"/>'
-    body.append('<symbol id="frame-winner-pop" viewBox="0 0 1240 320">'
-                '<rect x="6" y="40" width="1228" height="274" rx="48" fill="#000" opacity="0.4" filter="url(#fSoft)"/>'
-                '<rect x="6" y="34" width="1228" height="278" rx="48" fill="url(#gPopGlow)"/>'
-                '<rect x="6" y="34" width="1228" height="120" rx="48" fill="url(#gShine)"/>'
-                '<rect x="6" y="34" width="1228" height="278" rx="48" fill="none" stroke="url(#gGold)" stroke-width="6" filter="url(#fGlow)"/>'
-                '<rect x="22" y="50" width="1196" height="246" rx="36" fill="none" stroke="#ffe08a" stroke-opacity="0.35" stroke-width="2"/>'
-                '<path d="M400 4H840L866 34L840 62H400L374 34Z" fill="url(#gGold)" stroke="#fff3b8" stroke-width="2" stroke-linejoin="round"/>'
-                + star(70, 90, 20) + star(1170, 262, 24) + star(1176, 96, 14) + star(64, 266, 14) + '</symbol>')
+    def bracket(x, y, dx, dy, c="#ffe08a"):
+        return f'<path d="M{x} {y + dy * 46}V{y + dy * 14}A14 14 0 0 {1 if dx * dy > 0 else 0} {x + dx * 14} {y}H{x + dx * 46}" fill="none" stroke="{c}" stroke-width="5" stroke-linecap="round"/>'
+    body.append('<symbol id="frame-winner-pop" viewBox="0 0 1300 600">'
+                '<rect x="8" y="58" width="1284" height="536" rx="24" fill="#000" opacity="0.5" filter="url(#fSoft)"/>'
+                '<rect x="8" y="48" width="1284" height="540" rx="24" fill="url(#gPopGlow)"/>'
+                '<rect x="8" y="48" width="1284" height="540" rx="24" fill="url(#pBrush)"/>'
+                '<rect x="8" y="48" width="1284" height="170" rx="24" fill="url(#gShine)"/>'
+                '<rect x="8" y="48" width="1284" height="540" rx="24" fill="none" stroke="url(#gGold)" stroke-width="8" filter="url(#fGlow)"/>'
+                '<rect x="26" y="66" width="1248" height="504" rx="12" fill="none" stroke="#ffe08a" stroke-opacity="0.38" stroke-width="2.5" stroke-dasharray="3 10" stroke-linecap="round"/>'
+                + bracket(24, 64, 1, 1) + bracket(1276, 64, -1, 1) + bracket(24, 572, 1, -1) + bracket(1276, 572, -1, -1) +
+                '<path d="M380 6H920L952 48L920 90H380L348 48Z" fill="url(#gGold)" stroke="#fff3b8" stroke-width="3" stroke-linejoin="round"/>'
+                + star(70, 130, 24) + star(1230, 130, 24) + star(60, 540, 16) + star(1240, 540, 16) + '</symbol>')
     # ticker 1800 x 64 with golden cap on the left
     body.append('<symbol id="frame-ticker" viewBox="0 0 1800 64"><rect x="3" y="6" width="1794" height="56" rx="28" fill="#000" opacity="0.35" filter="url(#fSoft)"/>'
                 '<rect x="3" y="3" width="1794" height="58" rx="29" fill="url(#gTickerFill)"/><rect x="3" y="3" width="1794" height="26" rx="29" fill="url(#gShine)"/>'
@@ -280,24 +284,24 @@ def layout_symbols() -> str:
         for a in [i * 0.5236 for i in range(12)]
     )
     body.append('<symbol id="frame-daily" viewBox="0 0 1500 620">'
-                '<rect x="8" y="58" width="1484" height="556" rx="56" fill="#000" opacity="0.45" filter="url(#fSoft)"/>'
-                '<rect x="8" y="48" width="1484" height="562" rx="56" fill="url(#gDailyFill)"/>'
+                '<rect x="8" y="58" width="1484" height="556" rx="22" fill="#000" opacity="0.45" filter="url(#fSoft)"/>'
+                '<rect x="8" y="48" width="1484" height="562" rx="22" fill="url(#gDailyFill)"/>'
                 '<g clip-path="url(#clipDaily)">' + rays + '</g>'
-                '<clipPath id="clipDaily"><rect x="8" y="48" width="1484" height="562" rx="56"/></clipPath>'
-                '<rect x="8" y="48" width="1484" height="150" rx="56" fill="url(#gShine)"/>'
+                '<clipPath id="clipDaily"><rect x="8" y="48" width="1484" height="562" rx="22"/></clipPath>'
+                '<rect x="8" y="48" width="1484" height="150" rx="22" fill="url(#gShine)"/>'
                 + dots +
-                '<rect x="8" y="48" width="1484" height="562" rx="56" fill="none" stroke="url(#gGold)" stroke-width="8" filter="url(#fGlow)"/>'
-                '<rect x="28" y="68" width="1444" height="522" rx="42" fill="none" stroke="#ffe08a" stroke-opacity="0.38" stroke-width="2.5" stroke-dasharray="3 10" stroke-linecap="round"/>'
+                '<rect x="8" y="48" width="1484" height="562" rx="22" fill="none" stroke="url(#gGold)" stroke-width="8" filter="url(#fGlow)"/>'
+                '<rect x="28" y="68" width="1444" height="522" rx="14" fill="none" stroke="#ffe08a" stroke-opacity="0.38" stroke-width="2.5" stroke-dasharray="3 10" stroke-linecap="round"/>'
                 '<path d="M360 8H1140L1180 48L1140 90H360L320 48Z" fill="url(#gDailyRibbon)" stroke="#fff3b8" stroke-width="3" stroke-linejoin="round"/>'
                 '<path d="M360 8H1140L1180 48" fill="none" stroke="#fff" stroke-opacity="0.35" stroke-width="2"/>'
                 + star(78, 130, 26) + star(1422, 130, 26) + star(70, 548, 18) + star(1430, 548, 18) + star(1380, 70, 12) + star(120, 70, 12) +
                 '</symbol>')
     # ---- "Yesterday's winner" card 520 x 190
     body.append('<symbol id="frame-yesterday" viewBox="0 0 520 190">'
-                '<rect x="4" y="30" width="512" height="156" rx="34" fill="#000" opacity="0.38" filter="url(#fSoft)"/>'
-                '<rect x="4" y="24" width="512" height="158" rx="34" fill="url(#gYesFill)"/>'
-                '<rect x="4" y="24" width="512" height="64" rx="34" fill="url(#gShine)"/>'
-                '<rect x="4" y="24" width="512" height="158" rx="34" fill="none" stroke="url(#gGold)" stroke-width="3.5"/>'
+                '<rect x="4" y="30" width="512" height="156" rx="16" fill="#000" opacity="0.38" filter="url(#fSoft)"/>'
+                '<rect x="4" y="24" width="512" height="158" rx="16" fill="url(#gYesFill)"/>'
+                '<rect x="4" y="24" width="512" height="64" rx="16" fill="url(#gShine)"/>'
+                '<rect x="4" y="24" width="512" height="158" rx="16" fill="none" stroke="url(#gGold)" stroke-width="3.5"/>'
                 '<path d="M110 2H410L430 24L410 46H110L90 24Z" fill="url(#gGold)" stroke="#fff3b8" stroke-width="1.5" stroke-linejoin="round"/>'
                 + star(488, 60, 10) + star(34, 160, 8) + '</symbol>')
     body.append('<symbol id="icon-trophy" viewBox="0 0 40 40"><path d="M10 5h20v10a10 10 0 0 1-20 0z" fill="url(#gGold)" stroke="#fff3b8" stroke-width="1.5" stroke-linejoin="round"/>'
@@ -309,43 +313,46 @@ def layout_symbols() -> str:
     # ---- leaderboard cards 390 x 150 (same size as before; richer inside): brushed metal glass, double border, notches
     def podium(sid, panel, edge, accent, glow):
         halo = '<ellipse cx="195" cy="75" rx="200" ry="90" fill="url(#gHalo)" style="opacity:var(--glow,1)"/>' if glow else ""
+        brackets = "".join(
+            f'<path d="{d}" fill="none" stroke="{accent}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>'
+            for d in ("M10 34V16A6 6 0 0 1 16 10H34", "M380 34V16A6 6 0 0 0 374 10H356", "M10 116V134A6 6 0 0 0 16 140H34", "M380 116V134A6 6 0 0 1 374 140H356")
+        )
         body.append(
             f'<symbol id="{sid}" viewBox="0 0 390 150">{halo}'
-            '<rect x="3" y="9" width="384" height="139" rx="32" fill="#000" opacity="0.4" filter="url(#fSoft)"/>'
-            f'<rect x="3" y="3" width="384" height="144" rx="32" fill="url(#{panel})"/>'
-            '<rect x="3" y="3" width="384" height="144" rx="32" fill="url(#pBrush)"/>'
-            '<rect x="3" y="3" width="384" height="62" rx="32" fill="url(#gShine)"/>'
-            f'<rect x="3" y="3" width="384" height="144" rx="32" fill="none" stroke="url(#{edge})" stroke-width="4.5"/>'
-            f'<rect x="12" y="12" width="366" height="126" rx="24" fill="none" stroke="{accent}" stroke-opacity="0.35" stroke-width="1.6" stroke-dasharray="2 7" stroke-linecap="round"/>'
-            f'<path d="M3 38V35A32 32 0 0 1 35 3H62L3 62Z" fill="{accent}" opacity="0.16"/>'
-            f'<path d="M387 112V115A32 32 0 0 1 355 147H328L387 88Z" fill="{accent}" opacity="0.16"/>'
-            f'<path d="M40 144H350" stroke="url(#{edge})" stroke-width="3" stroke-linecap="round" opacity="0.8"/>'
+            '<rect x="3" y="9" width="384" height="139" rx="16" fill="#000" opacity="0.4" filter="url(#fSoft)"/>'
+            f'<rect x="3" y="3" width="384" height="144" rx="16" fill="url(#{panel})"/>'
+            '<rect x="3" y="3" width="384" height="144" rx="16" fill="url(#pBrush)"/>'
+            '<rect x="3" y="3" width="384" height="58" rx="16" fill="url(#gShine)"/>'
+            f'<rect x="3" y="3" width="384" height="144" rx="16" fill="none" stroke="url(#{edge})" stroke-width="4.5"/>'
+            f'<rect x="9" y="9" width="372" height="132" rx="11" fill="none" stroke="{accent}" stroke-opacity="0.32" stroke-width="1.5"/>'
+            + brackets +
+            f'<path d="M40 143H350" stroke="url(#{edge})" stroke-width="3" stroke-linecap="round" opacity="0.8"/>'
+            f'<path d="M168 3H222L208 12H182Z" fill="url(#{edge})" opacity="0.9"/>'
             '</symbol>'
         )
     podium("frame-podium-gold", "gPodGold", "gGold", "#ffe08a", True)
     podium("frame-podium-silver", "gPodSilver", "gSilver", "#dfe6f5", False)
     podium("frame-podium-bronze", "gPodBronze", "gBronze", "#f0b27a", False)
 
-    # ---- avatar rings 200 x 200: vector bevelled ring + gems; the photo disc sits inside radius 86
-    def ring(sid, grad, gem):
-        import math
+    # ---- square avatar frames 200 x 200 (rounded-square bevelled metal + corner gems); the photo sits inside ~15 units
+    def square(sid, grad, gem):
         gems = "".join(
-            f'<circle cx="{100 + 95 * math.cos(i * math.pi / 4):.1f}" cy="{100 + 95 * math.sin(i * math.pi / 4):.1f}" r="{4.2 if i % 2 == 0 else 2.6}" fill="{gem}" stroke="#fff" stroke-opacity="0.85" stroke-width="0.9"/>'
-            for i in range(8)
-        )
+            f'<rect x="{x - 7}" y="{y - 7}" width="14" height="14" rx="2" transform="rotate(45 {x} {y})" fill="{gem}" stroke="#fff" stroke-opacity="0.9" stroke-width="1"/>'
+            for x, y in ((14, 14), (186, 14), (14, 186), (186, 186))
+        ) + "".join(f'<circle cx="{x}" cy="{y}" r="3.2" fill="{gem}" stroke="#fff" stroke-opacity="0.8" stroke-width="0.8"/>' for x, y in ((100, 7), (100, 193), (7, 100), (193, 100)))
         body.append(
             f'<symbol id="{sid}" viewBox="0 0 200 200">'
-            '<circle cx="100" cy="100" r="95" fill="none" stroke="#000" stroke-opacity="0.45" stroke-width="12" filter="url(#fSoft)"/>'
-            f'<circle cx="100" cy="100" r="94" fill="none" stroke="url(#{grad})" stroke-width="12"/>'
-            '<circle cx="100" cy="100" r="99" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="1.2"/>'
-            '<circle cx="100" cy="100" r="88.5" fill="none" stroke="#000" stroke-opacity="0.55" stroke-width="2.5"/>'
-            '<path d="M22 70A82 82 0 0 1 100 18" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="3.5" stroke-linecap="round"/>'
+            '<rect x="7" y="9" width="186" height="186" rx="38" fill="none" stroke="#000" stroke-opacity="0.45" stroke-width="14" filter="url(#fSoft)"/>'
+            f'<rect x="7.5" y="7.5" width="185" height="185" rx="38" fill="none" stroke="url(#{grad})" stroke-width="14"/>'
+            '<rect x="0.8" y="0.8" width="198.4" height="198.4" rx="44" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="1.2"/>'
+            '<rect x="14.5" y="14.5" width="171" height="171" rx="31" fill="none" stroke="#000" stroke-opacity="0.55" stroke-width="2.5"/>'
+            '<path d="M24 60V44A20 20 0 0 1 44 24H62" fill="none" stroke="#fff" stroke-opacity="0.6" stroke-width="3.5" stroke-linecap="round"/>'
             + gems + '</symbol>'
         )
-    ring("ring-gold", "gGold", "#fff3b8")
-    ring("ring-silver", "gSilver", "#ffffff")
-    ring("ring-bronze", "gBronze", "#ffd9b0")
-    ring("ring-royal", "gRingRoyal", "#7be9ff")
+    square("sq-gold", "gGold", "#fff3b8")
+    square("sq-silver", "gSilver", "#ffffff")
+    square("sq-bronze", "gBronze", "#ffd9b0")
+    square("sq-royal", "gRingRoyal", "#7be9ff")
     body.append('<symbol id="icon-lock" viewBox="0 0 40 40"><rect x="8" y="17" width="24" height="18" rx="5" fill="url(#gGold)"/>'
                 '<path d="M13 17V12a7 7 0 0 1 14 0V17" fill="none" stroke="#fff3b8" stroke-width="4" stroke-linecap="round"/><circle cx="20" cy="26" r="3" fill="#5a3b00"/></symbol>')
     body.append('<symbol id="icon-star" viewBox="0 0 40 40"><path d="M20 3l5 11 12 1.5-9 8 2.6 12L20 29.5 9.4 35.5 12 23.5l-9-8L15 14z" fill="url(#gGold)" stroke="#fff3b8" stroke-width="1.5" stroke-linejoin="round"/></symbol>')

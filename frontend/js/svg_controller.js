@@ -235,5 +235,10 @@
     }
   };
 
+  // prefers-reduced-motion: no flying confetti / fireworks at all
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    SvgUI.burst = SvgUI.firework = SvgUI.rain = function () {};
+  }
+
   window.SvgUI = SvgUI;
 })();

@@ -208,8 +208,8 @@
     // big pop-out card
     SvgUI.avatar($("wp-avatar"), w.name, w.avatar);
     $("wp-name").textContent = w.name;
-    fitLine($("wp-name"), 58, 30);
-    const c = $("wp-comment"); c.textContent = w.text; SvgUI.fit(c, 36, 20);
+    fitLine($("wp-name"), 84, 40);
+    const c = $("wp-comment"); c.textContent = w.text; SvgUI.fit(c, 52, 24);
     $("wp-more").textContent = w.othersCorrect > 0 ? t("others")(nf(w.othersCorrect)) : "";
     const pts = $("wp-points"); pts.textContent = `+${nf(w.points)}`;
     const unit = document.createElement("small"); unit.textContent = t("pts"); pts.appendChild(unit);
@@ -224,24 +224,40 @@
     const banner = $("banner"), pop = $("winner-pop");
     if (quiet) { banner.classList.add("has-winner"); return; }   // reconnect: just show the compact card
 
-    // timeline: reveal is visible first, then the card pops out with fireworks, then shrinks into the banner
+    // timeline: the reveal is visible first, then the full-screen celebration (about 3.3 s) exits on its own and the stage is clean again
+    const SHOW_AT = 700, VISIBLE_MS = 3300;
     later(() => {
       pop.classList.remove("leave"); pop.classList.add("show");
       AudioPlayer.sfx("celebrate");
-      SvgUI.firework(300, 700, "#fff3b8"); SvgUI.firework(930, 660, "#7be9ff"); SvgUI.firework(1180, 760, "#ff9bd5");
-      SvgUI.rain(80);
-    }, 700);
-    [1100, 1500, 1950, 2500].forEach((ms, i) => later(() => {
+      SvgUI.firework(300, 300, "#fff3b8"); SvgUI.firework(1620, 320, "#7be9ff"); SvgUI.firework(960, 160, "#ff9bd5");
+      SvgUI.rain(90);
+    }, SHOW_AT);
+    [1100, 1500, 1900, 2350, 2800].forEach((ms, i) => later(() => {
       AudioPlayer.sfx("pop");
-      SvgUI.firework(180 + Math.random() * 1000, 650 + Math.random() * 260, ["#ffe08a", "#7be9ff", "#ff9bd5", "#34d399"][i % 4]);
+      SvgUI.firework(140 + Math.random() * 1640, 120 + Math.random() * 840, ["#ffe08a", "#7be9ff", "#ff9bd5", "#34d399", "#fff3b8"][i % 5]);
     }, ms));
-    later(() => { SvgUI.rain(40); SvgUI.burst(650, 800, 60); }, 3000);
-    later(() => { pop.classList.remove("show"); pop.classList.add("leave"); }, 6200);
+    later(() => SvgUI.burst(960, 540, 70), 1700);
+    later(() => { pop.classList.remove("show"); pop.classList.add("leave"); }, SHOW_AT + VISIBLE_MS);
     later(() => {
       pop.classList.remove("leave");
       banner.classList.add("has-winner");
       document.querySelectorAll("#podium .pcard:not(.empty)").forEach((c) => { c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); });
-    }, 6700);
+    }, SHOW_AT + VISIBLE_MS + 650);
+  }
+
+  /** Adds the metallic shine sweep + twinkling sparks layer inside a card (clipped to the card's own rectangle). */
+  function decorate(host, box, radius) {
+    const layer = document.createElement("div");
+    layer.className = "cshine";
+    layer.style.cssText = `left:${box[0]}px;top:${box[1]}px;right:${box[2]}px;bottom:${box[3]}px;border-radius:${radius}px`;
+    layer.appendChild(Object.assign(document.createElement("i"), { className: "sweep" }));
+    for (let i = 0; i < 6; i++) {
+      const tw = document.createElement("i"); tw.className = "tw";
+      tw.style.left = 6 + ((i * 17 + 9) % 86) + "%"; tw.style.top = 10 + ((i * 29 + 7) % 74) + "%";
+      tw.style.animationDelay = (i * 0.45).toFixed(2) + "s";
+      layer.appendChild(tw);
+    }
+    host.appendChild(layer);
   }
 
   // ====================================================================== yesterday's winner + daily winner bonus card
@@ -396,7 +412,7 @@
       const medal = SvgUI.icon(cfg.medal, "medal");
       const pf = document.createElement("div"); pf.className = "pf";
       const av = document.createElement("div"); av.className = "pav";
-      pf.append(SvgUI.icon(["ring-gold", "ring-silver", "ring-bronze"][rank], "pf-ring" + (rank === 0 ? " spin" : "")), av);
+      pf.append(SvgUI.icon(["sq-gold", "sq-silver", "sq-bronze"][rank], "pf-frame" + (rank === 0 ? " pulse" : "")), av);
       const shine = document.createElement("div"); shine.className = "shine";
       const spk = document.createElement("div"); spk.className = "spk";
       for (let i = 0; i < 7; i++) spk.appendChild(document.createElement("i"));
@@ -552,6 +568,9 @@
   async function boot() {
     await SvgUI.init();
     buildBoard();
+    decorate($("yesterday"), [4, 24, 4, 8], 14);
+    decorate($("daily-card"), [8, 48, 8, 10], 20);
+    decorate(document.querySelector("#winner-pop .wp-card"), [8, 48, 8, 12], 22);
     applyLanguage();
     showIdle();
     if (document.fonts) {
