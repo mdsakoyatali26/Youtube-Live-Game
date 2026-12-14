@@ -115,6 +115,7 @@
   </div>
 
   <div class="notice" id="fb-warning" hidden></div>
+  <div class="notice" id="ai-warning" hidden></div>
 
   <div class="grid">
     <!-- connect live -->
@@ -428,16 +429,37 @@
     el.append(document.createElement("i"), document.createTextNode(text)); return el;
   }
 
+  // AI health: "ok" = the AI produced questions recently, "bad" = it is failing / no key, "idle" = not asked yet
+  function aiState(sv) {
+    const st = sv.aiStatus || {};
+    if (sv.ai === "fallback bank") return "bad";
+    if (st.working) return "ok";
+    if ((st.fail || 0) > 0 || (st.fallback || 0) > 0) return "bad";
+    return "idle";
+  }
+  function aiLabel(sv) {
+    const st = sv.aiStatus || {};
+    const s = aiState(sv);
+    if (sv.ai === "fallback bank") return "AI: no key → fallback bank";
+    return "AI: " + sv.ai + (s === "ok" ? " ✓ (" + (st.last_provider || sv.ai) + ")" : s === "bad" ? " ✗ failing" : " (not used yet)");
+  }
+
   function render(s) {
     const sv = s.services, g = s.game;
     const pills = $("pills"); pills.textContent = "";
     pills.append(
       pill("Firebase " + (sv.firebase.connected ? "connected" : "OFF"), sv.firebase.connected ? "ok" : "bad"),
-      pill("AI: " + sv.ai, sv.ai === "fallback bank" ? "warn" : "ok"),
+      pill(aiLabel(sv), aiState(sv) === "ok" ? "ok" : aiState(sv) === "bad" ? "bad" : "warn"),
+      pill(sv.intro ? (sv.intro.fileFound && sv.intro.enabled ? "Opening: ready" : "Opening: audio file missing") : "Opening: ?", sv.intro && sv.intro.fileFound && sv.intro.enabled ? "ok" : "warn"),
       pill("Photos: " + sv.images, sv.images.startsWith("imgbb") ? "ok" : "warn"),
       pill("Chat: " + s.chat.state, s.chat.state === "connected" ? "ok" : s.chat.state === "error" ? "bad" : "warn"),
       pill(s.viewers + " screen" + (s.viewers === 1 ? "" : "s"), s.viewers ? "ok" : "warn"),
     );
+    const aw = $("ai-warning"), ast = sv.aiStatus || {};
+    aw.hidden = aiState(sv) === "ok" || aiState(sv) === "idle";
+    if (!aw.hidden) aw.textContent = sv.ai === "fallback bank"
+      ? "⚠ No AI key is set (GEMINI_API_KEY / OPENAI_API_KEY), so the small built-in question bank is used and questions repeat."
+      : "⚠ AI question generation is failing, so the small built-in bank is used and questions repeat. Last error: " + (ast.last_error || "unknown");
     const warn = $("fb-warning");
     warn.hidden = sv.firebase.connected;
     if (!sv.firebase.connected) warn.textContent = "⚠ " + (sv.firebase.error || "Firebase is not connected.") + " Leaderboard and the live URL will be lost whenever the server restarts.";

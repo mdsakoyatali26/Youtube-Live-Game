@@ -52,17 +52,23 @@
         a.play(),
         new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), PLAY_TIMEOUT_MS)),
       ]);
-    } catch (_) {
+    } catch (e) {
+      if (e && e.name === "NotAllowedError") {
+        // A normal browser tab blocks sound until the first click. The animation still plays; the audio joins on the first click.
+        console.info("[intro] autoplay blocked - animation runs silently, click the page once to start the welcome audio");
+        return { ok: true, audio: a, blocked: true };
+      }
+      console.info("[intro] welcome audio could not be played:", e && (e.name || e.message));
       try { a.pause(); a.removeAttribute("src"); a.load(); } catch (__) { /* ignore */ }
-      return { ok: !!info.preview, audio: null };      // missing file or blocked autoplay (a silent preview is fine)
+      return { ok: !!info.preview, audio: null };      // missing file / network (a silent preview is fine)
     }
     return { ok: true, audio: a };
   }
 
-  function startWelcome(a, info) {
+  function startWelcome(a, info, ducked) {
     const audioMs = info.audioMs || 61000;
     const fadeAt = Math.max(1000, audioMs - FADE_LEAD_MS);
-    const w = { a, duckAt: 0, killAt: 0, done: false, timer: 0, deadline: performance.now() + audioMs + 4000 };
+    const w = { a, duckAt: ducked ? performance.now() - DUCK_MS : 0, killAt: 0, done: false, timer: 0, deadline: performance.now() + audioMs + 4000 };
     hold(true);                                   // game music + SFX wait until the welcome audio is over
     w.timer = setInterval(() => {
       const now = performance.now();
@@ -153,6 +159,7 @@
       '<div class="qv-sub"><span class="qv-livepill"><i></i>LIVE QUIZ</span><span class="qv-topic"></span></div>' +
       '<ol class="qv-steps"><li><b>১</b>প্রশ্ন দেখুন</li><li><b>২</b>চ্যাটে A, B, C বা D লিখুন</li><li><b>৩</b>সবার আগে সঠিক উত্তর দিয়ে জিতুন</li></ol>' +
       '<div class="qv-start">কুইজ শুরু হচ্ছে<span>.</span><span>.</span><span>.</span></div>' +
+      '<div class="qv-sound">🔊 ক্লিক করে সাউন্ড চালু করুন</div>' +
       '<div class="qv-wipe"></div>';
     root.querySelector(".qv-topic").textContent = String(info.topic || "General Knowledge").slice(0, 60);   // text, never HTML
     return root;
@@ -176,9 +183,10 @@
       return { played: false, aborted: true };
     }
     if (!audio.ok) return { played: false, reason: "audio-unavailable" };   // no error, the game just starts
-    if (audio.audio) startWelcome(audio.audio, info);
+    if (audio.audio && !audio.blocked) startWelcome(audio.audio, info);
 
     const total = Math.max(14000, Math.min(25000, info.durationMs || 19000));
+    const t0 = performance.now();
     return new Promise((resolve) => {
       const root = buildOverlay(info);
       const sparks = makeSparks(root.querySelector(".qv-fx"));
@@ -191,6 +199,7 @@
         if (finished) return;
         finished = true;
         timers.forEach(clearTimeout);
+        if (run && run.offSound) run.offSound();      // overlay is gone: no more click-to-enable-sound
         sparks.stop();
         root.remove();                                   // no overlay, canvas, timer or listener survives
         run = null;
@@ -207,6 +216,7 @@
 
       run = { root, abort() { cleanup(true); } };
       stage.appendChild(root);
+      if (audio.audio && audio.blocked) armSoundOnClick(audio.audio, info, root, () => finished, () => performance.now() - t0);
       const go = () => {
         if (finished) return;
         root.classList.add("run");
@@ -222,10 +232,27 @@
     });
   }
 
+  /** Autoplay was blocked: the first click/key press starts the welcome audio, aligned with where the animation is by then. */
+  function armSoundOnClick(a, info, root, overlayGone, elapsedMs) {
+    root.classList.add("need-sound");
+    const events = ["pointerdown", "keydown", "touchstart"];
+    const off = () => events.forEach((ev) => removeEventListener(ev, onTap, true));
+    const onTap = () => {
+      off();
+      root.classList.remove("need-sound");
+      const el = elapsedMs();
+      if (el > (info.audioMs || 61000) - FADE_LEAD_MS - 1500 || welcome) return;   // too late to be useful
+      try { a.currentTime = el / 1000; } catch (_) { /* not seekable yet: starts from 0 */ }
+      a.play().then(() => { if (!welcome) startWelcome(a, info, overlayGone()); }).catch(() => { /* still blocked: stay silent */ });
+    };
+    events.forEach((ev) => addEventListener(ev, onTap, true));
+    run && (run.offSound = off);
+  }
+
   /** Operator reset / End Live while the opening is running: remove everything now, fade the audio quickly. */
   function abort() {
     if (starting) abortRequested = true;
-    if (run) run.abort();
+    if (run) { if (run.offSound) run.offSound(); run.abort(); }
     if (welcome && !welcome.killAt) welcome.killAt = performance.now();
   }
 

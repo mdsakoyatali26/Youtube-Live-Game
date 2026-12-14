@@ -77,6 +77,10 @@
   background: linear-gradient(90deg, rgba(255,224,138,0), rgba(255,236,170,.55), rgba(255,224,138,0)); }
 .qv-intro.out .qv-wipe { animation: qvWipe 1.2s ease-in forwards; }
 
+.qv-sound { position: absolute; right: 44px; bottom: 34px; padding: 10px 24px; border-radius: 999px; font-size: 30px; font-weight: 600; display: none;
+  color: #ffe08a; background: rgba(0,0,0,.4); border: 1px solid rgba(246,194,50,.55); }
+.qv-intro.need-sound .qv-sound { display: block; animation: qvBlink 1.6s ease-in-out infinite; }
+
 @keyframes qvIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes qvOut { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.05); } }
 @keyframes qvGlow { from { opacity: .55; transform: scale(1); } to { opacity: .95; transform: scale(1.08); } }

@@ -47,12 +47,18 @@ class FakeWS { constructor() { wsInst = this; this.readyState = 1; } send(m) { s
 let audioMode = "ok";
 class FakeAudio {
   constructor(src) { this.src = src; this.volume = 1; this._t0 = null; this.paused = false; FakeAudio.last = this; FakeAudio.count++; }
-  play() { if (audioMode === "blocked") return Promise.reject(new Error("NotAllowedError")); this._t0 = now; return Promise.resolve(); }
-  get currentTime() { return this._t0 === null ? 0 : (now - this._t0) / 1000; }
+  play() {
+    if (audioMode === "blocked") { const e = new Error("blocked"); e.name = "NotAllowedError"; return Promise.reject(e); }
+    if (audioMode === "missing") { const e = new Error("404"); e.name = "NotSupportedError"; return Promise.reject(e); }
+    this._t0 = now - (this._seek || 0) * 1000; return Promise.resolve();
+  }
+  set currentTime(v) { this._seek = v; if (this._t0 !== null) this._t0 = now - v * 1000; } 
+  get currentTime() { return this._t0 === null ? (this._seek || 0) : (now - this._t0) / 1000; }
   get ended() { return false; } pause() { this.paused = true; } removeAttribute() {} load() {} addEventListener() {}
 }
 FakeAudio.count = 0;
 const store = new Map();
+const listeners = {};
 const mm = { matches: false };
 const SvgUI = { init: async () => {}, applyTemplate: (n) => log.push("tpl" + n), fit() {}, avatar() {}, icon: () => mkEl("icon"), timer: { set() {}, setNumber() {}, setPaused() {} }, firework() {}, rain() {}, burst() {}, clearFx() {} };
 const AudioPlayer = { sfx: () => {}, unlock: async () => true, silent: false, running: true, master: 1, hold: (on) => log.push("hold:" + on) };
@@ -60,7 +66,7 @@ const ctx = {
   document: doc, window: null, location: { search: "", protocol: "http:", host: "x" }, innerWidth: 1920, innerHeight: 1080,
   setTimeout: fakeSetTimeout, clearTimeout: fakeClear, setInterval: fakeSetInterval, clearInterval: fakeClear, requestAnimationFrame: (f) => fakeSetTimeout(() => f(now), 16), cancelAnimationFrame: fakeClear,
   performance: { now: () => now }, localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) },
-  WebSocket: FakeWS, Audio: FakeAudio, URLSearchParams, Date: { now: () => now + 1e12 }, JSON, Math, Array, Set, Number, String, Object, Promise, console, SvgUI, AudioPlayer, addEventListener() {},
+  WebSocket: FakeWS, Audio: FakeAudio, URLSearchParams, Date: { now: () => now + 1e12 }, JSON, Math, Array, Set, Number, String, Object, Promise, console, SvgUI, AudioPlayer, addEventListener(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); }, removeEventListener(ev, fn) { listeners[ev] = (listeners[ev] || []).filter((f) => f !== fn); },
   matchMedia: () => mm,
 };
 ctx.window = ctx; vm.createContext(ctx);
@@ -112,14 +118,30 @@ const qText = () => mkEl("q-text-inner").textContent;
   check(sent.some((m) => m.includes("intro_skip")), "same session: screen tells the server it is not playing (no wait)");
   sent.length = 0;
 
-  // ---------- scenario 3: autoplay blocked -> no error, game starts straight away
-  audioMode = "blocked"; log.length = 0;
+  // ---------- scenario 3a: audio file missing / broken -> no error, game starts straight away
+  audioMode = "missing"; log.length = 0; sent.length = 0;
   send({ type: "intro", sid: "s2", durationMs: 19000, audioMs: 61000 });
   send({ type: "loading" }); send(qMsg(2));
   await flush(); advance(50);
-  check(sent.some((m) => m.includes("intro_skip") && m.includes("s2")), "autoplay blocked: intro_skip reported");
-  check(qText() === "Q2", "autoplay blocked: game starts immediately, no overlay");
-  check(!log.includes("hold:true"), "autoplay blocked: game audio never held");
+  check(sent.some((m) => m.includes("intro_skip") && m.includes("s2")), "missing audio file: intro_skip reported");
+  check(qText() === "Q2", "missing audio file: game starts immediately, no overlay");
+  check(!log.includes("hold:true"), "missing audio file: game audio never held");
+
+  // ---------- scenario 3b: autoplay BLOCKED (normal browser tab) -> animation still plays, audio joins on first click
+  audioMode = "blocked"; log.length = 0; sent.length = 0; const n3 = stageKids.length;
+  send({ type: "intro", sid: "s2b", durationMs: 19000, audioMs: 61000 });
+  await flush(); advance(150);
+  check(stageKids.length === n3 + 1 && overlay()._cls.has("run"), "autoplay blocked: the opening animation still plays");
+  check(overlay()._cls.has("need-sound"), "autoplay blocked: 'click to enable sound' hint shown");
+  check(!sent.some((m) => m.includes("intro_skip")) && !log.includes("hold:true"), "autoplay blocked: no skip, game audio not held (nothing playing yet)");
+  advance(6000); audioMode = "ok";
+  (listeners.pointerdown || []).forEach((f) => f()); await flush(); advance(100);
+  check(!overlay()._cls.has("need-sound") && log.includes("hold:true"), "first click: welcome audio starts and game audio is held");
+  check(FakeAudio.last.currentTime > 5.5 && FakeAudio.last.currentTime < 7, "first click: audio is aligned with the animation (" + FakeAudio.last.currentTime.toFixed(1) + " s)");
+  advance(13500); await flush();
+  check(overlay()._removed, "autoplay blocked: overlay still removed on time");
+  advance(60000);
+  check(FakeAudio.last.paused && log.includes("hold:false"), "late-started audio also ends cleanly at ~58 s");
   audioMode = "ok";
 
   // ---------- scenario 4: reduced motion -> skipped completely (no audio either)

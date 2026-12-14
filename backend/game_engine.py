@@ -303,7 +303,15 @@ class GameEngine:
             return
         self.intro_sid = uuid.uuid4().hex[:12]
         if not self._intro_available():
+            if not self.s.intro_enabled:
+                reason = "INTRO_ENABLED=0"
+            elif not INTRO_AUDIO.is_file():
+                reason = f"audio file not found at {INTRO_AUDIO} (put welcome_live.mp3 in frontend/assets/ and redeploy)"
+            else:
+                reason = "INTRO_SECONDS is 0"
+            log.warning("Start Live: opening NOT played - %s", reason)
             return
+        log.info("Start Live: opening announced to %d live screen(s), first question in %d s", self.hub.count, self.s.intro_seconds)
         duration_ms = int(self.s.intro_seconds * 1000)
         self._intro_until = time.monotonic() + duration_ms / 1000
         self._intro_skips = set()
@@ -443,6 +451,7 @@ class GameEngine:
         self.paused = False
         self._skip = False
         self._intro_until = 0.0                 # a reset also ends a running opening
+        self.intro_sid = None                   # ... and the next Start Live is a fresh start: the opening plays again
         self.phase = "idle"
         self.question = None
         self.question_number = 0
@@ -768,6 +777,8 @@ class GameEngine:
             "services": {
                 "firebase": {"connected": self.store.enabled, "error": self.store.error},
                 "ai": self.quiz.mode,
+                "aiStatus": self.quiz.status(),
+                "intro": {"enabled": self.s.intro_enabled, "fileFound": INTRO_AUDIO.is_file(), "seconds": self.s.intro_seconds},
                 "images": "imgbb cache" if self.avatars.enabled else "YouTube originals",
                 "youtubeKey": bool(self.s.youtube_api_key),
             },

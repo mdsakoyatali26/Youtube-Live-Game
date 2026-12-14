@@ -190,6 +190,17 @@ HTML/CSS/SVG + one small canvas) together with your 61-second welcome audio.
 | No sound in a browser tab | Click the page once (browsers block autoplay); OBS plays automatically |
 | Screen blank for a minute | Free service was asleep; open the URL earlier |
 
+- **The same kind of questions keep coming back.** Look at the admin panel: the **AI** pill must say `✓`. If it says `no key` or `✗ failing`,
+  the AI is not producing questions and only the small built-in bank (about 60 questions) is used - that is what repeats. A red box under the
+  pills shows the real reason (wrong or missing `GEMINI_API_KEY`, quota used up, wrong `GEMINI_MODEL` ...). Fix the key/model and press Next.
+  If you set both `GEMINI_API_KEY` and `OPENAI_API_KEY`, the second one is used automatically when the first fails.
+  When the AI works, every batch is steered to a different subject per question, and repeats, paraphrases and an answer used in the last
+  40 questions are rejected.
+- **The opening animation / welcome audio does not appear.** The admin pill **Opening** must say `ready` (the file `frontend/assets/welcome_live.mp3`
+  must be on the server: commit it and redeploy). The Render log then says `Start Live: opening announced ...` (or why it was not).
+  In a normal browser tab the sound starts after your first click (a hint is shown); OBS plays it without a click.
+  Pressing **Reset round** and then **Start** plays the opening again; refresh, pause, resume and Next never replay it.
+
 ### H. Run locally
 ```bash
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
