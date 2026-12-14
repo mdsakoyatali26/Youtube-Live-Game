@@ -600,7 +600,7 @@
 
   function applyConfig(cfg) {
     if (!cfg) return;
-    $("topic-chip").textContent = cfg.topic || "";
+    $("topic-chip").textContent = cfg.topic || "LIVE QUIZ";
     S.ticker = Array.isArray(cfg.ticker) ? cfg.ticker : [];
     S.tickerSpeed = cfg.tickerSpeed || 70;
     if (cfg.language && cfg.language !== S.lang) { S.lang = cfg.language; applyLanguage(); if (S.phase === "idle") showIdle(); }

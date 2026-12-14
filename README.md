@@ -48,7 +48,7 @@ quiz-live/
 │   ├── admin_api.py            # Firebase-Auth / env email+password login (signed token) + admin endpoints
 │   ├── hub.py                  # WebSocket broadcast to live screens
 │   └── text_utils.py           # URL parsing, moderation, name cleaning, answer matching
-├── frontend/
+├── frontend/                  # assets/logo/ = QuizVault Live logo (SVG + PNG 1024/800/512/256/98/48)
 │   ├── index.html              # PART A - live screen (1920x1080 stage, scales to any size)
 │   ├── admin.html              # PART B - admin panel
 │   ├── assets/ui_templates.svg # all SVG frames, medals, badges, icons
