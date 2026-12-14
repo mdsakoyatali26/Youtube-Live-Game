@@ -18,7 +18,7 @@ from pathlib import Path
 
 SHEET = Path(__file__).resolve().parent.parent / "frontend" / "assets" / "ui_templates.svg"
 BEGIN, END = "<!-- BEGIN GENERATED TEMPLATES -->", "<!-- END GENERATED TEMPLATES -->"
-REPLACED = ["frame-chat", "frame-banner-full", "frame-banner-half", "frame-winner", "frame-daily", "frame-yesterday", "icon-trophy", "icon-phone"]  # re-created below with new sizes
+REPLACED = ["frame-podium-gold", "frame-podium-silver", "frame-podium-bronze", "ring-gold", "ring-silver", "ring-bronze", "ring-royal", "frame-chat", "frame-banner-full", "frame-banner-half", "frame-winner", "frame-daily", "frame-yesterday", "icon-trophy", "icon-phone"]  # re-created below with new sizes
 QW, QH, OW, OH = 1240, 260, 610, 108
 
 
@@ -125,6 +125,11 @@ GRADS = """
 <linearGradient id="gMintEdge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14b8a6"/><stop offset="1" stop-color="#0f766e"/></linearGradient>
 <linearGradient id="gHexFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#18205a"/><stop offset="1" stop-color="#070a26"/></linearGradient>
 <radialGradient id="gPopGlow" cx="0.5" cy="0.4" r="0.7"><stop offset="0" stop-color="#6b4a08"/><stop offset="0.6" stop-color="#2b2008"/><stop offset="1" stop-color="#120e18"/></radialGradient>
+<linearGradient id="gPodGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a3510"/><stop offset="0.55" stop-color="#241a0a"/><stop offset="1" stop-color="#150f06"/></linearGradient>
+<linearGradient id="gPodSilver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34405a"/><stop offset="0.55" stop-color="#1a2238"/><stop offset="1" stop-color="#10152a"/></linearGradient>
+<linearGradient id="gPodBronze" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4b2c18"/><stop offset="0.55" stop-color="#26160d"/><stop offset="1" stop-color="#160c07"/></linearGradient>
+<linearGradient id="gRingRoyal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b8"/><stop offset="0.35" stop-color="#ff9bd5"/><stop offset="0.65" stop-color="#f6c232"/><stop offset="1" stop-color="#b87400"/></linearGradient>
+<pattern id="pBrush" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="14" height="14" fill="none"/><rect width="2" height="14" fill="#fff" opacity="0.045"/></pattern>
 <radialGradient id="gDailyFill" cx="0.5" cy="0.35" r="0.85"><stop offset="0" stop-color="#5b1a6e"/><stop offset="0.55" stop-color="#2a0f4d"/><stop offset="1" stop-color="#0f0a2a"/></radialGradient>
 <linearGradient id="gDailyRibbon" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff4f9a"/><stop offset="0.5" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ffcf4a"/></linearGradient>
 <linearGradient id="gYesFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2d1b5e"/><stop offset="1" stop-color="#120a30"/></linearGradient>
@@ -300,6 +305,47 @@ def layout_symbols() -> str:
                 '<path d="M20 25v6M13 35h14l-2-4H15z" fill="url(#gGold)" stroke="#fff3b8" stroke-width="1.2" stroke-linejoin="round"/></symbol>')
     body.append('<symbol id="icon-phone" viewBox="0 0 40 40"><rect x="11" y="3" width="18" height="34" rx="5" fill="url(#gGold)" stroke="#fff3b8" stroke-width="1.5"/>'
                 '<rect x="14" y="8" width="12" height="20" rx="2" fill="#2a1a00"/><circle cx="20" cy="32.5" r="2" fill="#5a3b00"/><path d="M17 18h6M20 15v6" stroke="#ffe08a" stroke-width="2" stroke-linecap="round"/></symbol>')
+
+    # ---- leaderboard cards 390 x 150 (same size as before; richer inside): brushed metal glass, double border, notches
+    def podium(sid, panel, edge, accent, glow):
+        halo = '<ellipse cx="195" cy="75" rx="200" ry="90" fill="url(#gHalo)" style="opacity:var(--glow,1)"/>' if glow else ""
+        body.append(
+            f'<symbol id="{sid}" viewBox="0 0 390 150">{halo}'
+            '<rect x="3" y="9" width="384" height="139" rx="32" fill="#000" opacity="0.4" filter="url(#fSoft)"/>'
+            f'<rect x="3" y="3" width="384" height="144" rx="32" fill="url(#{panel})"/>'
+            '<rect x="3" y="3" width="384" height="144" rx="32" fill="url(#pBrush)"/>'
+            '<rect x="3" y="3" width="384" height="62" rx="32" fill="url(#gShine)"/>'
+            f'<rect x="3" y="3" width="384" height="144" rx="32" fill="none" stroke="url(#{edge})" stroke-width="4.5"/>'
+            f'<rect x="12" y="12" width="366" height="126" rx="24" fill="none" stroke="{accent}" stroke-opacity="0.35" stroke-width="1.6" stroke-dasharray="2 7" stroke-linecap="round"/>'
+            f'<path d="M3 38V35A32 32 0 0 1 35 3H62L3 62Z" fill="{accent}" opacity="0.16"/>'
+            f'<path d="M387 112V115A32 32 0 0 1 355 147H328L387 88Z" fill="{accent}" opacity="0.16"/>'
+            f'<path d="M40 144H350" stroke="url(#{edge})" stroke-width="3" stroke-linecap="round" opacity="0.8"/>'
+            '</symbol>'
+        )
+    podium("frame-podium-gold", "gPodGold", "gGold", "#ffe08a", True)
+    podium("frame-podium-silver", "gPodSilver", "gSilver", "#dfe6f5", False)
+    podium("frame-podium-bronze", "gPodBronze", "gBronze", "#f0b27a", False)
+
+    # ---- avatar rings 200 x 200: vector bevelled ring + gems; the photo disc sits inside radius 86
+    def ring(sid, grad, gem):
+        import math
+        gems = "".join(
+            f'<circle cx="{100 + 95 * math.cos(i * math.pi / 4):.1f}" cy="{100 + 95 * math.sin(i * math.pi / 4):.1f}" r="{4.2 if i % 2 == 0 else 2.6}" fill="{gem}" stroke="#fff" stroke-opacity="0.85" stroke-width="0.9"/>'
+            for i in range(8)
+        )
+        body.append(
+            f'<symbol id="{sid}" viewBox="0 0 200 200">'
+            '<circle cx="100" cy="100" r="95" fill="none" stroke="#000" stroke-opacity="0.45" stroke-width="12" filter="url(#fSoft)"/>'
+            f'<circle cx="100" cy="100" r="94" fill="none" stroke="url(#{grad})" stroke-width="12"/>'
+            '<circle cx="100" cy="100" r="99" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="1.2"/>'
+            '<circle cx="100" cy="100" r="88.5" fill="none" stroke="#000" stroke-opacity="0.55" stroke-width="2.5"/>'
+            '<path d="M22 70A82 82 0 0 1 100 18" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="3.5" stroke-linecap="round"/>'
+            + gems + '</symbol>'
+        )
+    ring("ring-gold", "gGold", "#fff3b8")
+    ring("ring-silver", "gSilver", "#ffffff")
+    ring("ring-bronze", "gBronze", "#ffd9b0")
+    ring("ring-royal", "gRingRoyal", "#7be9ff")
     body.append('<symbol id="icon-lock" viewBox="0 0 40 40"><rect x="8" y="17" width="24" height="18" rx="5" fill="url(#gGold)"/>'
                 '<path d="M13 17V12a7 7 0 0 1 14 0V17" fill="none" stroke="#fff3b8" stroke-width="4" stroke-linecap="round"/><circle cx="20" cy="26" r="3" fill="#5a3b00"/></symbol>')
     body.append('<symbol id="icon-star" viewBox="0 0 40 40"><path d="M20 3l5 11 12 1.5-9 8 2.6 12L20 29.5 9.4 35.5 12 23.5l-9-8L15 14z" fill="url(#gGold)" stroke="#fff3b8" stroke-width="1.5" stroke-linejoin="round"/></symbol>')

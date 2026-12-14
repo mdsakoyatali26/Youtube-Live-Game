@@ -333,3 +333,53 @@ svg.frame, .frame { position: absolute; left: 0; top: 0; width: 100%; height: 10
 .dc-step b { flex: none; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, #fff0b0, #f6c232 55%, #b87400); color: #3b2800; font-size: 28px; font-weight: 800; }
 .dc-step span { font-size: 29px; font-weight: 700; line-height: 1.15; color: #fff; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .dc-foot { position: absolute; left: 60px; width: 1380px; top: 556px; height: 36px; z-index: 2; text-align: center; font-size: 24px; font-weight: 500; color: #ffe9b0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ==========================================================================
+   Premium avatar frames (vector SVG ring + photo disc, object-fit: cover) and leaderboard card polish.
+   Card sizes / positions are unchanged; the decorations live inside their boxes.
+   ========================================================================== */
+.pf-ring { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: visible; filter: drop-shadow(0 2px 5px rgba(0,0,0,.45)); }
+.pf-ring.spin { animation: ringSpin 18s linear infinite; }
+@keyframes ringSpin { to { transform: rotate(360deg); } }
+.pcard .pav::after, .sp-avatar::after, .wp-avatar::after, .dc-avatar::after, .yd-avatar::after, .cav::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; z-index: 1;
+  background: radial-gradient(circle at 30% 20%, rgba(255,255,255,.28), rgba(255,255,255,0) 52%), radial-gradient(circle at 50% 120%, rgba(0,0,0,.28), rgba(0,0,0,0) 60%); }
+.pcard .pav span, .sp-avatar span, .wp-avatar span, .dc-avatar span, .yd-avatar span { text-shadow: 0 2px 6px rgba(0,0,0,.35); color: #fff !important; }
+
+/* the photo discs sit inside the ring (ring zone = outer 7 percent) */
+.wp-avatar { inset: 14px; border: 0; } .dc-avatar { inset: 21px; } .yd-avatar { inset: 7px; }
+.sp-pf { position: relative; flex: none; width: 96px; height: 96px; }
+.sp-avatar { position: absolute; inset: 7px; width: auto; height: auto; border: 0; box-shadow: none; }
+.wp-crown, .dc-crown, .yd-crown { z-index: 4; }
+
+/* leaderboard card: ring-framed avatar, crown inside the card, metallic numbers */
+.pcard .pf { position: absolute; left: 96px; top: 24px; width: 82px; height: 82px; z-index: 1; }
+.pcard .pav { position: absolute; inset: 6px; width: auto; height: auto; border: 0; font-size: 32px; }
+.pcard .crown { left: 114px; top: -6px; width: 46px; height: 33px; z-index: 4; }
+.pcard .pname { left: 194px; font-size: 30px; }
+.pcard .ppts { left: 194px; top: 68px; background: linear-gradient(180deg, #fff, currentColor 70%, rgba(0,0,0,.35)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 6px rgba(0,0,0,.4)); }
+.pcard .ppts small { -webkit-text-fill-color: rgba(255,255,255,.7); }
+.pcard.r1 .pname { text-shadow: 0 2px 16px rgba(246,194,50,.55); }
+.pcard .pwins { color: rgba(255,255,255,.62); }
+.pcard.r1 .medal, .pcard.r2 .medal, .pcard.r3 .medal { filter: drop-shadow(0 4px 6px rgba(0,0,0,.45)); }
+
+/* sheen + sparkles: clipped to the card, so nothing escapes its box */
+.pcard .shine { position: absolute; inset: 3px; border-radius: 30px; overflow: hidden; pointer-events: none; z-index: 3; }
+.pcard .shine::before { content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 38%; transform: translateX(-160%) skewX(-20deg);
+  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.22), rgba(255,255,255,0)); animation: sheen 7s ease-in-out infinite; }
+.pcard.r1 .shine::before { animation-duration: 5s; } .pcard.r2 .shine::before { animation-delay: 1.6s; } .pcard.r3 .shine::before { animation-delay: 3.2s; }
+@keyframes sheen { 0%, 62% { transform: translateX(-160%) skewX(-20deg); } 100% { transform: translateX(380%) skewX(-20deg); } }
+.pcard.bump .shine::before { animation: sheenNow .9s ease-out 1; }
+@keyframes sheenNow { from { transform: translateX(-160%) skewX(-20deg); } to { transform: translateX(380%) skewX(-20deg); } }
+.pcard .spk i { position: absolute; width: 14px; height: 14px; opacity: 0; background: #fff3b8; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+.pcard .spk i:nth-child(1) { left: 12%; top: 22%; } .pcard .spk i:nth-child(2) { left: 30%; top: 70%; background: #7be9ff; } .pcard .spk i:nth-child(3) { left: 48%; top: 16%; }
+.pcard .spk i:nth-child(4) { left: 64%; top: 64%; background: #ff9bd5; } .pcard .spk i:nth-child(5) { left: 82%; top: 24%; } .pcard .spk i:nth-child(6) { left: 90%; top: 68%; background: #34d399; } .pcard .spk i:nth-child(7) { left: 22%; top: 40%; background: #ff9bd5; }
+.pcard.bump .spk i { animation: spk .95s ease-out 1 both; }
+.pcard.bump .spk i:nth-child(2n) { animation-delay: .12s; } .pcard.bump .spk i:nth-child(3n) { animation-delay: .22s; }
+@keyframes spk { 0% { opacity: 0; transform: scale(.2) rotate(0); } 35% { opacity: 1; transform: scale(1.1) rotate(60deg); } 100% { opacity: 0; transform: scale(.5) translateY(-16px) rotate(140deg); } }
+.pcard.bump .medal { animation: medalPop .8s ease-out 1; }
+@keyframes medalPop { 40% { transform: scale(1.22) rotate(-6deg); } }
+.pcard.r1:not(.empty) { animation: r1Glow 3s ease-in-out infinite alternate; }
+@keyframes r1Glow { from { filter: drop-shadow(0 0 0 rgba(246,194,50,0)); } to { filter: drop-shadow(0 0 14px rgba(246,194,50,.45)); } }
+.pcard.empty .shine, .pcard.empty .pf-ring { opacity: .35; }
+.pcard.r1.bump:not(.empty) { animation: bump .9s ease-out 1; }

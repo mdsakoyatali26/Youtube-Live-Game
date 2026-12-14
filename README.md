@@ -130,6 +130,11 @@ Live-screen URL options: `?transparent=1` (no background) - `?nosound=1` (silent
 - **Yesterday's winner card:** fixed spot above the live chat; always shows the latest saved winner (label: today / yesterday / latest)
   with photo, masked name, correct count, date and recharge status. Env: `TIMEZONE`, `DAILY_PRIZE_TEXT`, `TELEGRAM_HANDLE`.
   Firestore cost: one extra write per correct viewer per question (batched).
+- **Premium avatar frames:** every place that shows a profile photo (Gold/Silver/Bronze leaderboard cards, fastest-answer card, Daily
+  Winner card, Yesterday's winner card) uses a vector SVG ring (`ring-gold/silver/bronze/royal` in `ui_templates.svg`) around a
+  `object-fit: cover` photo, with a gradient-initial fallback if the photo is missing or slow. Leaderboard cards keep their 390x150 size;
+  they gain brushed-metal glass, a double border, a periodic sheen and a small sparkle burst (clipped inside the card) whenever a rank changes.
+  Regenerate the sheet after editing symbols with `python tools/gen_templates.py`.
 - **Top-3 photos:** only when someone reaches rank 1-3 is *that* photo uploaded to imgbb (`IMGBB_API_KEY`) and cached in
   `leaderboard/{id}.cached`; `leaderboard_meta/top3` tracks the podium. No key = YouTube's own URL is used.
 
