@@ -130,9 +130,11 @@ Live-screen URL options: `?transparent=1` (no background) - `?nosound=1` (silent
 - **Yesterday's winner card:** fixed spot above the live chat; always shows the latest saved winner (label: today / yesterday / latest)
   with photo, masked name, correct count, date and recharge status. Env: `TIMEZONE`, `DAILY_PRIZE_TEXT`, `TELEGRAM_HANDLE`.
   Firestore cost: one extra write per correct viewer per question (batched).
-- **Premium square frames:** every place that shows a profile photo (Gold/Silver/Bronze leaderboard cards, fastest-answer overlay, Daily
-  Winner card, Yesterday's winner card) uses a vector SVG rounded-square frame (`sq-gold/silver/bronze/royal` in `ui_templates.svg`) around a
-  `object-fit: cover` photo, with a gradient-initial fallback if the photo is missing or slow. Leaderboard cards keep their 390x150 size;
+- **Round premium avatar frames:** every place that shows a profile photo uses your animated SVG frames in `frontend/assets/frames/`
+  (`rank-1/2/3.svg` on the leaderboard, `rank-1.svg` on Yesterday's winner and the fastest-answer banner card, `owner-frame.svg` on the
+  full-screen celebration, `owner-frame-sm.svg` on the Daily Winner card). The photo is a circle (`object-fit: cover`, gradient + initial
+  fallback) under the transparent-centre frame; the frames carry their own animation and `prefers-reduced-motion` switch. Replace a file
+  with another SVG of the same viewBox / ring centre to restyle it. Leaderboard cards keep their 390x150 size;
   they gain brushed-metal glass, a double border, a periodic sheen and a small sparkle burst (clipped inside the card) whenever a rank changes.
   The **first correct answer** of every question triggers a full-screen celebration overlay (photo, real comment, fireworks, about 3.3 s) that exits
   by itself; if nobody answers correctly it never appears. With `prefers-reduced-motion` all animations (and the confetti) are switched off.

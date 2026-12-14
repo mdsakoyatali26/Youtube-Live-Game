@@ -410,9 +410,11 @@
       card.className = `pcard ${cfg.cls} empty`;
       const frame = SvgUI.icon(cfg.frame, "frame");
       const medal = SvgUI.icon(cfg.medal, "medal");
-      const pf = document.createElement("div"); pf.className = "pf";
-      const av = document.createElement("div"); av.className = "pav";
-      pf.append(SvgUI.icon(["sq-gold", "sq-silver", "sq-bronze"][rank], "pf-frame" + (rank === 0 ? " pulse" : "")), av);
+      const pf = document.createElement("div"); pf.className = "avf pf";
+      const av = document.createElement("div"); av.className = "pav disc";
+      const fimg = document.createElement("img"); fimg.className = "avf-img"; fimg.alt = "";
+      fimg.src = `/static/assets/frames/rank-${rank + 1}.svg`;
+      pf.append(av, fimg);
       const shine = document.createElement("div"); shine.className = "shine";
       const spk = document.createElement("div"); spk.className = "spk";
       for (let i = 0; i < 7; i++) spk.appendChild(document.createElement("i"));
@@ -420,9 +422,8 @@
       const name = document.createElement("div"); name.className = "pname";
       const pts = document.createElement("div"); pts.className = "ppts num";
       const wins = document.createElement("div"); wins.className = "pwins";
-      card.append(frame, medal);
-      if (rank === 0) card.append(SvgUI.icon("icon-crown", "crown"));
-      card.append(pf, name, pts, wins, shine);
+      card.append(frame);
+            card.append(pf, name, pts, wins, shine);
       host.appendChild(card);
       cards[rank] = { card, av, name, pts, wins, key: "" };
     });

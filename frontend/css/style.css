@@ -308,7 +308,6 @@ svg.frame, .frame { position: absolute; left: 0; top: 0; width: 100%; height: 10
    Premium avatar frames (vector SVG ring + photo disc, object-fit: cover) and leaderboard card polish.
    Card sizes / positions are unchanged; the decorations live inside their boxes.
    ========================================================================== */
-.pf-frame { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: visible; filter: drop-shadow(0 2px 5px rgba(0,0,0,.45)); }
 .pcard .pav::after, .sp-avatar::after, .wp-avatar::after, .dc-avatar::after, .yd-avatar::after, .cav::after {
   content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; z-index: 1;
   background: radial-gradient(circle at 30% 20%, rgba(255,255,255,.28), rgba(255,255,255,0) 52%), radial-gradient(circle at 50% 120%, rgba(0,0,0,.28), rgba(0,0,0,0) 60%); }
@@ -318,7 +317,6 @@ svg.frame, .frame { position: absolute; left: 0; top: 0; width: 100%; height: 10
 .dc-avatar { inset: 22px; } .yd-avatar { inset: 8px; }
 .sp-pf { position: relative; flex: none; width: 96px; height: 96px; }
 .sp-avatar { position: absolute; inset: 7px; width: auto; height: auto; border: 0; box-shadow: none; }
-.wp-crown, .dc-crown, .yd-crown { z-index: 4; }
 
 /* leaderboard card: ring-framed avatar, crown inside the card, metallic numbers */
 .pcard .pf { position: absolute; left: 96px; top: 24px; width: 82px; height: 82px; z-index: 1; }
@@ -360,9 +358,6 @@ svg.frame, .frame { position: absolute; left: 0; top: 0; width: 100%; height: 10
 .pcard .pav::after, .sp-avatar::after, .wp-avatar::after, .dc-avatar::after, .yd-avatar::after { border-radius: 15%; }
 .cav { border-radius: 28%; } .cav::after { border-radius: 28%; }
 .pcard .pav { inset: 6px; } .sp-avatar { inset: 7px; }
-.pf-frame { filter: drop-shadow(0 2px 5px rgba(0,0,0,.5)); }
-.pf-frame.pulse { animation: framePulse 2.4s ease-in-out infinite alternate; }
-@keyframes framePulse { from { filter: drop-shadow(0 2px 5px rgba(0,0,0,.5)) drop-shadow(0 0 0 rgba(246,194,50,0)); } to { filter: drop-shadow(0 2px 5px rgba(0,0,0,.5)) drop-shadow(0 0 14px rgba(246,194,50,.75)); } }
 .pcard .shine { border-radius: 13px; }
 
 /* ---- first-correct-answer celebration: whole stage, auto exit */
@@ -408,3 +403,41 @@ svg.frame, .frame { position: absolute; left: 0; top: 0; width: 100%; height: 10
 @keyframes twinkle { 0%, 70%, 100% { opacity: 0; transform: scale(.2) rotate(0); } 82% { opacity: 1; transform: scale(1) rotate(50deg); } }
 .yd-label, .dc-ribbon { animation: badgePulse 1.8s ease-in-out infinite alternate; }
 #yesterday.empty .yd-label { animation: none; }
+
+
+/* ==========================================================================
+   Round avatar frames (assets/frames/*.svg: rank-1/2/3, owner-frame, owner-frame-sm).
+   The photo is a circle (object-fit: cover, gradient + initial fallback) UNDER the transparent-centre frame image.
+   The frame files carry their own animation and their own prefers-reduced-motion switch.
+   ========================================================================== */
+.avf-img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; pointer-events: none; z-index: 3; }
+.avf > .disc { position: absolute; inset: auto; right: auto; bottom: auto; left: 50%; top: var(--cy, 53.846%); width: var(--d, 60.83%); height: auto; aspect-ratio: 1;
+  transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden; display: grid; place-items: center; z-index: 1; border: 0; box-shadow: none; }
+.avf > .disc::after { border-radius: 50%; }
+.cav, .cav::after { border-radius: 50%; }
+
+/* leaderboard (rank-1/2/3.svg is 240 x 260, the ring centre sits at 120,140) */
+.pcard .pf { position: absolute; left: 20px; top: 10px; width: 110px; height: auto; aspect-ratio: 240 / 260; z-index: 1; }
+.pcard .pname, .pcard .ppts { left: 150px; }
+.pcard .pname { right: 18px; }
+.pcard .pwins { left: 150px; right: 24px; }
+.pcard .pav { font-size: 30px; }
+.pcard.r1 .pf, .pcard.r2 .pf, .pcard.r3 .pf { filter: drop-shadow(0 3px 6px rgba(0,0,0,.4)); }
+
+/* fastest-answer card in the banner */
+.sp-pf { flex: none; width: 105px; height: auto; aspect-ratio: 240 / 260; }
+.sp-avatar span { font-size: 34px; }
+
+/* yesterday's winner (gold rank-1 frame) */
+.yd-avatar-wrap { left: 18px; top: 52px; width: 112px; height: auto; aspect-ratio: 240 / 260; }
+.yd-avatar span { font-size: 34px; }
+#yesterday.empty .yd-avatar-wrap { filter: grayscale(.85) brightness(.8); }
+
+/* full-screen celebration + daily winner (owner-frame 320 x 260, owner-frame-sm 320 x 240; ring centre 160,140 / 160,120) */
+.wp-avatar-wrap { left: 30px; top: 138px; width: 512px; height: auto; aspect-ratio: 320 / 260; --d: 45.6%; }
+.wp-avatar span { font-size: 110px; }
+.wp-text { left: 580px; width: 660px; }
+.wp-score { left: 580px; width: 660px; }
+.dc-avatar-wrap { left: 28px; top: 150px; width: 410px; height: auto; aspect-ratio: 320 / 240; --cy: 50%; --d: 45.6%; }
+.dc-avatar span { font-size: 84px; }
+.dc-main { left: 470px; width: 940px; }

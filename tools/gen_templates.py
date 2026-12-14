@@ -334,25 +334,6 @@ def layout_symbols() -> str:
     podium("frame-podium-silver", "gPodSilver", "gSilver", "#dfe6f5", False)
     podium("frame-podium-bronze", "gPodBronze", "gBronze", "#f0b27a", False)
 
-    # ---- square avatar frames 200 x 200 (rounded-square bevelled metal + corner gems); the photo sits inside ~15 units
-    def square(sid, grad, gem):
-        gems = "".join(
-            f'<rect x="{x - 7}" y="{y - 7}" width="14" height="14" rx="2" transform="rotate(45 {x} {y})" fill="{gem}" stroke="#fff" stroke-opacity="0.9" stroke-width="1"/>'
-            for x, y in ((14, 14), (186, 14), (14, 186), (186, 186))
-        ) + "".join(f'<circle cx="{x}" cy="{y}" r="3.2" fill="{gem}" stroke="#fff" stroke-opacity="0.8" stroke-width="0.8"/>' for x, y in ((100, 7), (100, 193), (7, 100), (193, 100)))
-        body.append(
-            f'<symbol id="{sid}" viewBox="0 0 200 200">'
-            '<rect x="7" y="9" width="186" height="186" rx="38" fill="none" stroke="#000" stroke-opacity="0.45" stroke-width="14" filter="url(#fSoft)"/>'
-            f'<rect x="7.5" y="7.5" width="185" height="185" rx="38" fill="none" stroke="url(#{grad})" stroke-width="14"/>'
-            '<rect x="0.8" y="0.8" width="198.4" height="198.4" rx="44" fill="none" stroke="#fff" stroke-opacity="0.55" stroke-width="1.2"/>'
-            '<rect x="14.5" y="14.5" width="171" height="171" rx="31" fill="none" stroke="#000" stroke-opacity="0.55" stroke-width="2.5"/>'
-            '<path d="M24 60V44A20 20 0 0 1 44 24H62" fill="none" stroke="#fff" stroke-opacity="0.6" stroke-width="3.5" stroke-linecap="round"/>'
-            + gems + '</symbol>'
-        )
-    square("sq-gold", "gGold", "#fff3b8")
-    square("sq-silver", "gSilver", "#ffffff")
-    square("sq-bronze", "gBronze", "#ffd9b0")
-    square("sq-royal", "gRingRoyal", "#7be9ff")
     body.append('<symbol id="icon-lock" viewBox="0 0 40 40"><rect x="8" y="17" width="24" height="18" rx="5" fill="url(#gGold)"/>'
                 '<path d="M13 17V12a7 7 0 0 1 14 0V17" fill="none" stroke="#fff3b8" stroke-width="4" stroke-linecap="round"/><circle cx="20" cy="26" r="3" fill="#5a3b00"/></symbol>')
     body.append('<symbol id="icon-star" viewBox="0 0 40 40"><path d="M20 3l5 11 12 1.5-9 8 2.6 12L20 29.5 9.4 35.5 12 23.5l-9-8L15 14z" fill="url(#gGold)" stroke="#fff3b8" stroke-width="1.5" stroke-linejoin="round"/></symbol>')
