@@ -441,3 +441,46 @@ svg.frame, .frame { position: absolute; left: 0; top: 0; width: 100%; height: 10
 .dc-avatar-wrap { left: 28px; top: 150px; width: 410px; height: auto; aspect-ratio: 320 / 240; --cy: 50%; --d: 45.6%; }
 .dc-avatar span { font-size: 84px; }
 .dc-main { left: 470px; width: 940px; }
+
+/* ======================================================================================
+   STABILITY LAYER (long live streams): light entrances, paused decoration, no hidden loops
+   ====================================================================================== */
+
+/* 1. A new question enters with opacity + a small transform only (no 3D flip, no big travel, no filters). */
+@keyframes qIn    { from { opacity: 0; transform: translateY(-18px); } }
+@keyframes qZoom  { from { opacity: 0; transform: scale(.94); } }
+@keyframes qSlide { from { opacity: 0; transform: translateX(-40px); } }
+@keyframes qFlip  { from { opacity: 0; transform: translateY(-18px); } }
+#stage[class*="tpl-"] .opt.hidden { transform: translateY(18px) scale(.98); }
+
+/* 2. While a question is entering (.calm, set by main.js for ~1.5 s) every decorative loop is paused and the
+      backdrop does not cross-fade, so the browser only has the entrance itself to paint. */
+#stage.calm .backdrop .orb,
+#stage.calm .pcard:not(.bump),
+#stage.calm .pcard:not(.bump) .shine::before,
+#stage.calm .cshine .sweep,
+#stage.calm .cshine .tw,
+#stage.calm #banner .spotlight .frame,
+#stage.calm .yd-label,
+#stage.calm .crown,
+#stage.calm .yd-crown { animation-play-state: paused; }
+#stage.calm .backdrop .orb { transition: none; }
+.backdrop .orb { will-change: transform; }
+
+/* 3. Looping decorations of hidden overlays do not run while those overlays are hidden. */
+#winner-pop:not(.show):not(.leave) .wp-kicker,
+#winner-pop:not(.show):not(.leave) .wp-crown,
+#winner-pop:not(.show):not(.leave) .wp-score b,
+#winner-pop:not(.show):not(.leave) .cshine .sweep,
+#winner-pop:not(.show):not(.leave) .cshine .tw,
+#daily-card:not(.show):not(.leave) .dc-ribbon,
+#daily-card:not(.show):not(.leave) .dc-crown,
+#daily-card:not(.show):not(.leave) .cshine .sweep,
+#daily-card:not(.show):not(.leave) .cshine .tw { animation: none; }
+#winner-pop.show .wp-rays { will-change: transform; }
+
+/* 4. Reduced motion: also stop the always-on loops outright (the rule above only shortens them). */
+@media (prefers-reduced-motion: reduce) {
+  .backdrop .orb, .pcard, .pcard .shine::before, .cshine .sweep, .cshine .tw, .crown, .yd-crown, .dc-crown, .wp-crown,
+  .wp-rays, .wp-kicker, .wp-score b, .yd-label, .dc-ribbon, .t-num, .live-dot, #live-pill i, .tk-track { animation: none !important; }
+}

@@ -56,7 +56,13 @@
   const S = {
     lang: "bn", phase: "idle", offset: 0, endsAt: 0, durationMs: 1, paused: false, frozenMs: 0, lastSec: null,
     board: [], locked: false, template: 1, timers: [], tickerKey: "", ticker: [], tickerSpeed: 70, notice: "", noticeTimer: 0, yesterday: null,
+    optTimers: [], calmTimer: 0, enterTimer: 0, lastTick: 0, lastReveal: null,
+    // Sequencer: while the winner celebration runs (busy) a new question/loading event is parked in `pending`
+    // and released only after the overlay has fully exited and been cleaned up.
+    seq: { busy: false, pending: null, gen: 0 },
   };
+  const RM = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
+  const reduced = () => !!RM.matches;   // evaluated on every use, so a changed OS setting applies at once
   const t = (k) => (T[S.lang] || T.bn)[k];
   const nf = (n, digits = 0) =>
     Number(n).toLocaleString(S.lang === "bn" ? "bn-BD" : "en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -66,7 +72,15 @@
     let size = maxPx; el.style.fontSize = size + "px";
     while (size > minPx && el.scrollWidth > el.clientWidth + 1) { size -= 2; el.style.fontSize = size + "px"; }
   }
-  function later(fn, ms) { const id = setTimeout(fn, ms); S.timers.push(id); return id; }
+  function later(fn, ms) {
+    const id = setTimeout(() => {
+      const i = S.timers.indexOf(id);
+      if (i >= 0) S.timers.splice(i, 1);          // fired timers never pile up in the list
+      fn();
+    }, ms);
+    S.timers.push(id);
+    return id;
+  }
   function cancelTimers() { S.timers.forEach(clearTimeout); S.timers = []; }
 
   // ====================================================================== static labels
@@ -102,18 +116,33 @@
     document.querySelectorAll("#options .opt").forEach((el) => el.classList.remove("locked"));
   }
 
-  function clearWinner() {
+  /** Stops a running celebration at once: timers, overlay classes, leftover effect nodes, parked events. */
+  function abortCelebration() {
     cancelTimers();
+    S.seq.gen++; S.seq.busy = false; S.seq.pending = null;
+    $("winner-pop").classList.remove("show", "leave");
+    document.querySelectorAll("#podium .pcard.bump").forEach((c) => c.classList.remove("bump"));
+    SvgUI.clearFx();
+  }
+
+  function clearWinner() {
+    abortCelebration();
     $("banner").classList.remove("has-winner");
-    const pop = $("winner-pop");
-    pop.classList.remove("show", "leave");
     hideDaily(true);
+  }
+
+  /** While a question appears only opacity/transform may move: the decorative loops (blurred orbs, sheens, glows) are paused briefly. */
+  function enterCalm(ms) {
+    stage.classList.add("calm");
+    clearTimeout(S.calmTimer);
+    S.calmTimer = setTimeout(() => stage.classList.remove("calm"), ms || 1500);
   }
 
   // ====================================================================== phases
   function showIdle() {
     setPhase("idle");
     clearWinner(); unlockState();
+    enterCalm(1200);
     SvgUI.applyTemplate(FORCE_TPL || 1);
     $("q-no").textContent = "";
     $("q-state").textContent = "";
@@ -138,6 +167,8 @@
   function renderQuestion(q, restore) {
     setPhase("question");
     clearWinner(); unlockState();
+    S.lastReveal = null;
+    if (!restore) enterCalm(1500);          // before the template swap, so the backdrop does not cross-fade while the question enters
     S.template = FORCE_TPL || q.template || 1;
     SvgUI.applyTemplate(S.template);
     S.endsAt = q.endsAt; S.durationMs = Math.max(1, q.durationMs); S.paused = !!q.paused; S.frozenMs = q.remainingMs; S.lastSec = null;
@@ -147,10 +178,13 @@
     $("q-state").textContent = q.topic || "";
     $("q-text-inner").textContent = q.text;
     SvgUI.fit($("q-text-inner"), 56, 26);
+    S.optTimers.forEach(clearTimeout); S.optTimers = [];
+    clearTimeout(S.enterTimer);
     if (!restore) {
       stage.classList.remove("enter-q");
       void stage.offsetWidth;
       stage.classList.add("enter-q");
+      S.enterTimer = setTimeout(() => stage.classList.remove("enter-q"), 900);   // entrance class does not linger
       AudioPlayer.sfx("whoosh");
     }
     document.querySelectorAll("#options .opt").forEach((el, i) => {
@@ -158,9 +192,9 @@
       const span = el.querySelector(".opt-text span");
       span.textContent = q.options[i] || "";
       SvgUI.fit(span, 40, 20);
-      if (restore) { el.classList.remove("hidden"); return; }
+      if (restore || reduced()) { el.classList.remove("hidden"); return; }
       el.classList.add("hidden");
-      setTimeout(() => el.classList.remove("hidden"), 350 + i * 140);
+      S.optTimers.push(setTimeout(() => el.classList.remove("hidden"), 350 + i * 140));   // one after another, light opacity/transform only
     });
     setInfo("icon-chat", t("hintTitle"), t("hintSub"));
   }
@@ -178,6 +212,8 @@
   function applyReveal(r, quiet) {
     setPhase("reveal");
     unlockState();
+    S.lastReveal = r;
+    if (r.timedOut) abortCelebration();     // nobody answered correctly: no overlay, no confetti, no leftovers
     document.querySelectorAll("#options .opt").forEach((el, i) => {
       el.classList.toggle("correct", i === r.correctIndex);
       el.classList.toggle("dim", i !== r.correctIndex);
@@ -216,33 +252,66 @@
     $("wp-time").textContent = `⚡ ${nf(w.elapsedMs / 1000, 1)} ${t("sec")}`;
   }
 
+  /** Sequential celebration: reveal -> overlay in -> overlay visible (3.3 s) -> overlay exit animation ENDS -> cleanup -> podium bump -> next question may start. */
   function applyWinner(w, quiet) {
+    // Only a correct, first answer of a question that did not time out ever gets a celebration.
+    if (!w || S.phase !== "reveal" || (S.lastReveal && S.lastReveal.timedOut)) return;
+    if (!quiet && S.seq.busy) return;                       // duplicate event while a celebration is already running
     S.board = w.leaderboard || S.board;
     fillWinner(w);
     highlightWinnerChat(w);
     renderBoard(S.board, false);
-    const banner = $("banner"), pop = $("winner-pop");
+    const banner = $("banner"), pop = $("winner-pop"), card = pop.querySelector(".wp-card");
     if (quiet) { banner.classList.add("has-winner"); return; }   // reconnect: just show the compact card
 
-    // timeline: the reveal is visible first, then the full-screen celebration (about 3.3 s) exits on its own and the stage is clean again
-    const SHOW_AT = 700, VISIBLE_MS = 3300;
+    const SHOW_AT = 700, VISIBLE_MS = 3300, EXIT_FALLBACK_MS = 900, BUMP_MS = 1000;
+    const gen = ++S.seq.gen;                                // an abort bumps gen, which silently disarms every callback below
+    const alive = () => gen === S.seq.gen;
+    S.seq.busy = true; S.seq.pending = null;
+    const fx = !reduced();
+
     later(() => {
       pop.classList.remove("leave"); pop.classList.add("show");
       AudioPlayer.sfx("celebrate");
-      SvgUI.firework(300, 300, "#fff3b8"); SvgUI.firework(1620, 320, "#7be9ff"); SvgUI.firework(960, 160, "#ff9bd5");
-      SvgUI.rain(90);
+      if (fx) {
+        SvgUI.firework(300, 300, "#fff3b8"); SvgUI.firework(1620, 320, "#7be9ff"); SvgUI.firework(960, 160, "#ff9bd5");
+        SvgUI.rain(60);
+      }
     }, SHOW_AT);
-    [1100, 1500, 1900, 2350, 2800].forEach((ms, i) => later(() => {
-      AudioPlayer.sfx("pop");
-      SvgUI.firework(140 + Math.random() * 1640, 120 + Math.random() * 840, ["#ffe08a", "#7be9ff", "#ff9bd5", "#34d399", "#fff3b8"][i % 5]);
-    }, ms));
-    later(() => SvgUI.burst(960, 540, 70), 1700);
-    later(() => { pop.classList.remove("show"); pop.classList.add("leave"); }, SHOW_AT + VISIBLE_MS);
+    if (fx) {
+      [1100, 1600, 2100, 2600].forEach((ms, i) => later(() => {
+        AudioPlayer.sfx("pop");
+        SvgUI.firework(140 + Math.random() * 1640, 120 + Math.random() * 840, ["#ffe08a", "#7be9ff", "#ff9bd5", "#34d399"][i % 4]);
+      }, ms));
+      later(() => SvgUI.burst(960, 540, 50), 1700);
+    }
+
+    // exit: start the exit animation, then wait until it has REALLY ended before touching anything
     later(() => {
-      pop.classList.remove("leave");
+      pop.classList.remove("show"); pop.classList.add("leave");
+      let done = false;
+      const finish = () => { if (done || !alive()) return; done = true; card.removeEventListener("animationend", onEnd); afterExit(); };
+      const onEnd = (e) => { if (e.target === card && e.animationName === "celOut") later(finish, 80); };
+      card.addEventListener("animationend", onEnd);
+      later(finish, EXIT_FALLBACK_MS);                      // safety net if the event never arrives
+    }, SHOW_AT + VISIBLE_MS);
+
+    // cleanup, then one small podium bump, then (and only then) the parked next-question event is released
+    function afterExit() {
+      pop.classList.remove("leave", "show");
+      SvgUI.clearFx();                                      // no temporary effect node survives the overlay
       banner.classList.add("has-winner");
-      document.querySelectorAll("#podium .pcard:not(.empty)").forEach((c) => { c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); });
-    }, SHOW_AT + VISIBLE_MS + 650);
+      requestAnimationFrame(() => {
+        if (!alive()) return;
+        document.querySelectorAll("#podium .pcard:not(.empty)").forEach((c) => { c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); });
+      });
+      later(() => {
+        document.querySelectorAll("#podium .pcard.bump").forEach((c) => c.classList.remove("bump"));
+        S.seq.busy = false;
+        const next = S.seq.pending; S.seq.pending = null;
+        if (next) handle(next);
+      }, BUMP_MS);
+    }
   }
 
   /** Adds the metallic shine sweep + twinkling sparks layer inside a card (clipped to the card's own rectangle). */
@@ -315,7 +384,7 @@
 
   /** Admin pressed "End Live": festive card with fireworks + music, then it slides away and Yesterday's card updates. */
   function showDailyWinner(w) {
-    cancelTimers();
+    abortCelebration();
     fillDaily(w);
     const card = $("daily-card"), dim = $("daily-dim");
     card.classList.remove("show", "leave"); void card.offsetWidth;
@@ -327,19 +396,23 @@
       AudioPlayer.sfx("pop");
       SvgUI.firework(160 + Math.random() * 1600, 120 + Math.random() * 800, colours[i % colours.length]);
     };
-    later(() => { SvgUI.rain(110); [250, 960, 1650].forEach((x, i) => SvgUI.firework(x, 330 + i * 40, colours[i])); }, 500);
-    for (let i = 0; i < 14; i++) later(() => shoot(i), 1100 + i * 1500);
-    for (let k = 0; k < 5; k++) later(() => SvgUI.rain(60), 3500 + k * 4500);
+    if (!reduced()) {
+      later(() => { SvgUI.rain(70); [250, 960, 1650].forEach((x, i) => SvgUI.firework(x, 330 + i * 40, colours[i])); }, 500);
+      for (let i = 0; i < 14; i++) later(() => shoot(i), 1100 + i * 1500);
+      for (let k = 0; k < 5; k++) later(() => SvgUI.rain(45), 3500 + k * 4500);
+    }
     later(() => AudioPlayer.sfx("celebrate"), 11000);
     later(() => AudioPlayer.sfx("fanfare"), 21000);
     later(() => { hideDaily(false); }, 28000);
+    later(() => SvgUI.clearFx(), 29000);
     later(() => renderYesterday(w, true), 28700);
     setNotice(t("claimTicker")(w.name, nf(w.dailyCorrect), w.prize || t("prize"), w.telegram));
   }
 
   // ====================================================================== timer loop
-  function tickLoop() {
-    if (S.phase === "question") {
+  function tickLoop(ts) {
+    if (S.phase === "question" && (ts - S.lastTick >= 33 || !S.lastTick)) {
+      S.lastTick = ts;
       const remaining = S.paused ? S.frozenMs : Math.max(0, S.endsAt - (Date.now() + S.offset));
       const sec = Math.ceil(remaining / 1000);
       SvgUI.timer.set(remaining / S.durationMs, remaining / 1000, false);
@@ -489,6 +562,8 @@
 
   function handle(msg) {
     syncClock(msg);
+    // Sequential flow: a new question (or its loading screen) never starts while the celebration is still running.
+    if (S.seq.busy && (msg.type === "question" || msg.type === "loading")) { S.seq.pending = msg; return; }
     switch (msg.type) {
       case "snapshot": {
         applyConfig(msg.config);
