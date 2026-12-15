@@ -22,7 +22,6 @@
 
   let ctx = null, master = null, musicBus = null, sfxBus = null, noiseBuf = null;
   let musicStarted = false, musicTimer = null, mediaMusic = null, duckUntil = 0;
-  let held = false;   // true while the 61 s welcome audio plays: game music + SFX stay silent until it is released
   const overrides = {};
 
   function ensure() {
@@ -32,7 +31,7 @@
     if (!AC) return null;
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = MASTER; master.connect(ctx.destination);
-    musicBus = ctx.createGain(); musicBus.gain.value = held ? 0.0001 : MUSIC_LEVEL; musicBus.connect(master);
+    musicBus = ctx.createGain(); musicBus.gain.value = MUSIC_LEVEL; musicBus.connect(master);
     sfxBus = ctx.createGain(); sfxBus.gain.value = 0.9; sfxBus.connect(master);
     return ctx;
   }
@@ -183,7 +182,7 @@
   }
 
   async function startMusic() {
-    if (!MUSIC_ENABLED || musicStarted || held || !ensure()) return;
+    if (!MUSIC_ENABLED || musicStarted || !ensure()) return;
     musicStarted = true;
     try {
       const head = await fetch("/static/assets/audio/background.mp3", { method: "HEAD" });
@@ -202,7 +201,6 @@
 
   // ------------------------------------------------------------------ public API
   async function playSfx(name) {
-    if (held) return;                 // welcome audio is playing
     if (!ensure()) return;
     if (ctx.state === "suspended") { try { await ctx.resume(); } catch (_) {} }
     if (overrides[name] === undefined) {
@@ -223,25 +221,12 @@
   async function unlock() {
     if (!ensure()) return true;
     if (ctx.state === "suspended") { try { await ctx.resume(); } catch (_) {} }
-    if (ctx.state === "running" && !held) startMusic();
+    if (ctx.state === "running") startMusic();
     return ctx.state === "running";
-  }
-
-  /** hold(true): silence game music + SFX (welcome audio running). hold(false): bring the normal game audio back at once. */
-  function hold(on) {
-    held = !!on;
-    if (ctx && musicBus) {
-      const t = ctx.currentTime;
-      musicBus.gain.cancelScheduledValues(t);
-      musicBus.gain.setTargetAtTime(held ? 0.0001 : MUSIC_LEVEL, t, held ? 0.12 : 0.5);
-    }
-    if (!held) unlock();             // (re)start the music if it has not started yet
   }
 
   window.AudioPlayer = {
     unlock,
-    hold,
-    get master() { return MASTER; },
     sfx: playSfx,
     get silent() { return SILENT; },
     get running() { return !!ctx && ctx.state === "running"; },

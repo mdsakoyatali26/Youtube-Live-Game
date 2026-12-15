@@ -48,7 +48,7 @@ quiz-live/
 │   ├── admin_api.py            # Firebase-Auth / env email+password login (signed token) + admin endpoints
 │   ├── hub.py                  # WebSocket broadcast to live screens
 │   └── text_utils.py           # URL parsing, moderation, name cleaning, answer matching
-├── frontend/                  # assets/logo/ = QuizVault Live logo (SVG + PNG 1024/800/512/256/98/48)
+├── frontend/
 │   ├── index.html              # PART A - live screen (1920x1080 stage, scales to any size)
 │   ├── admin.html              # PART B - admin panel
 │   ├── assets/ui_templates.svg # all SVG frames, medals, badges, icons
@@ -142,22 +142,6 @@ Live-screen URL options: `?transparent=1` (no background) - `?nosound=1` (silent
 - **Top-3 photos:** only when someone reaches rank 1-3 is *that* photo uploaded to imgbb (`IMGBB_API_KEY`) and cached in
   `leaderboard/{id}.cached`; `leaderboard_meta/top3` tracks the podium. No key = YouTube's own URL is used.
 
-### D3. Start Live opening (animation + welcome audio)
-
-Pressing **Start Live** for the first time in a live session plays a code-drawn opening on the live screen (no video file:
-HTML/CSS/SVG + one small canvas) together with your 61-second welcome audio.
-
-1. Put the audio at **`frontend/assets/welcome_live.mp3`** (same folder level as `ui_templates.svg`; on Render commit it with the project).
-2. The logo is read from `frontend/assets/logo/quizvault-live-logo-1024.png`.
-3. Timeline: animation + audio start together -> after ~19 s (`INTRO_SECONDS`) the animation exits and is removed, the first
-   question starts, and the audio keeps playing at about 25 % volume -> at 57 s it fades out and stops by 58 s, and the normal
-   game music and sound effects start at once. Game music / SFX are silent while the welcome audio plays.
-4. It plays only once per session: refreshing the page, pausing, resuming, resetting the round or the next question never replays it.
-   **End Live** closes the session, so the next Start Live plays it again.
-5. No file, autoplay blocked, or `prefers-reduced-motion` on: no error, the game and its normal audio simply start.
-   (Server side: without the file the first question is not delayed at all.) `INTRO_ENABLED=0` switches the feature off.
-6. Check the animation without going live: open the live screen with **`/?intro=preview`** (plays once, without the server).
-
 ### E. Fairness (read this once)
 - The winner is chosen by the **timestamp YouTube stamps on each comment**, not by when the server downloaded it, so polling
   delay never changes who was first. Comments are sorted and the earliest correct one wins.
@@ -190,17 +174,6 @@ HTML/CSS/SVG + one small canvas) together with your 61-second welcome audio.
 | No sound in a browser tab | Click the page once (browsers block autoplay); OBS plays automatically |
 | Screen blank for a minute | Free service was asleep; open the URL earlier |
 
-- **The same kind of questions keep coming back.** Look at the admin panel: the **AI** pill must say `✓`. If it says `no key` or `✗ failing`,
-  the AI is not producing questions and only the small built-in bank (about 60 questions) is used - that is what repeats. A red box under the
-  pills shows the real reason (wrong or missing `GEMINI_API_KEY`, quota used up, wrong `GEMINI_MODEL` ...). Fix the key/model and press Next.
-  If you set both `GEMINI_API_KEY` and `OPENAI_API_KEY`, the second one is used automatically when the first fails.
-  When the AI works, every batch is steered to a different subject per question, and repeats, paraphrases and an answer used in the last
-  40 questions are rejected.
-- **The opening animation / welcome audio does not appear.** The admin pill **Opening** must say `ready` (the file `frontend/assets/welcome_live.mp3`
-  must be on the server: commit it and redeploy). The Render log then says `Start Live: opening announced ...` (or why it was not).
-  In a normal browser tab the sound starts after your first click (a hint is shown); OBS plays it without a click.
-  Pressing **Reset round** and then **Start** plays the opening again; refresh, pause, resume and Next never replay it.
-
 ### H. Run locally
 ```bash
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
@@ -209,3 +182,9 @@ cp .env.example .env                                   # set ADMIN_EMAIL + ADMIN
 uvicorn app:app --reload                               # http://localhost:8000  and  /admin
 python tests/smoke_test.py                             # optional self-test, no keys needed
 ```
+
+## Stability for long lives (sequential animation flow)
+- New question: only `opacity`/`transform` transitions; the blurred background drift is paused while it plays (`#stage.quiet`).
+- Celebration overlay runs only for the first correct answer (none if nobody answers). Order: reveal -> overlay 3.3 s -> exit animation ends
+  (`animationend`, with a timeout safety net) -> all particles/overlay classes removed (`SvgUI.clearFx`) -> a question that arrived meanwhile starts.
+- Timers are tracked and removed when they fire; particle count is capped (420); `prefers-reduced-motion` turns everything off.

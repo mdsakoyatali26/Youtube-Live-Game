@@ -1,5 +1,4 @@
-OPTIONAL custom audio. During the game the live screen has no voice / speech - only music and sound effects.
-(The only exception is YOUR welcome audio for the Start Live opening: frontend/assets/welcome_live.mp3, one folder up. See README step D3.)
+OPTIONAL custom audio (the live screen has no voice / speech at all - only music and sound effects).
 
 By default the background music and every sound effect are SYNTHESISED in the browser, so there is no
 audio file that YouTube could claim. To use your own, drop files here - they are detected automatically:

@@ -8,7 +8,6 @@ Run ONE process only: game state lives in memory. Persistent data lives in Fireb
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -124,14 +123,7 @@ async def live_socket(ws: WebSocket) -> None:
     try:
         await hub.send(ws, ws.app.state.engine.snapshot())
         while True:
-            raw = await ws.receive_text()  # clients only listen (+ keep-alive pings) - and may report "intro_skip"
-            if raw.startswith("{"):
-                try:
-                    msg = json.loads(raw)
-                    if isinstance(msg, dict) and msg.get("type") == "intro_skip":
-                        await ws.app.state.engine.intro_skip(id(ws), str(msg.get("sid", ""))[:32], hub.count)
-                except ValueError:
-                    pass
+            await ws.receive_text()  # clients only listen (+ keep-alive pings); this keeps the socket open
     except WebSocketDisconnect:
         pass
     except Exception:  # noqa: BLE001

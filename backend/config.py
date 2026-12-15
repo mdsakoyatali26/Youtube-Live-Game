@@ -86,9 +86,6 @@ class Settings:
     answer_grace_seconds: float
     answer_clock_skew_seconds: float
     config_poll_seconds: int
-    # Start Live opening animation + welcome audio
-    intro_enabled: bool
-    intro_seconds: int
     # Moderation / logging
     blocked_words: tuple[str, ...]
     log_level: str
@@ -132,8 +129,6 @@ class Settings:
             answer_grace_seconds=_float("ANSWER_GRACE_SECONDS", 3.0, 0.0, 30.0),
             answer_clock_skew_seconds=_float("ANSWER_CLOCK_SKEW_SECONDS", 1.5, 0.0, 10.0),
             config_poll_seconds=_int("CONFIG_POLL_SECONDS", 10, 3, 120),
-            intro_enabled=_flag("INTRO_ENABLED", True),
-            intro_seconds=_int("INTRO_SECONDS", 19, 14, 25),
             blocked_words=tuple(
                 w.strip().casefold() for w in _env("BLOCKED_WORDS").split(",") if w.strip()
             ),

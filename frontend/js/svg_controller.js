@@ -8,13 +8,6 @@
   const NS = "http://www.w3.org/2000/svg";
   const XLINK = "http://www.w3.org/1999/xlink";
 
-  // ---- effect budget: effects are always short-lived, capped in number, and skipped when the viewer prefers reduced motion
-  const MAX_FX = 400;
-  const mq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
-  const noMotion = () => !!mq.matches;                      // read on every call, so a changed OS setting applies immediately
-  const fxHost = () => document.getElementById("fx");
-  const fxRoom = () => Math.max(0, MAX_FX - fxHost().childElementCount);
-
   const SvgUI = {
     async init() {
       try {
@@ -148,18 +141,8 @@
     },
 
     // ------------------------------------------------------------------ effects
-    /** Removes every temporary effect node and cancels its animation. Called after each celebration. */
-    clearFx() {
-      const fx = fxHost();
-      if (!fx) return;
-      if (fx.getAnimations) fx.getAnimations({ subtree: true }).forEach((a) => a.cancel());
-      fx.textContent = "";
-    },
-
     burst(cx, cy, count = 70) {
-      if (noMotion()) return;
-      count = Math.min(count, fxRoom());
-      const fx = fxHost();
+      const fx = document.getElementById("fx");
       const colors = ["#ffe08a", "#f6c232", "#7be9ff", "#8b7bff", "#fb7185", "#34d399", "#ffffff"];
       for (let i = 0; i < count; i++) {
         const piece = document.createElementNS(NS, i % 3 ? "rect" : "circle");
@@ -195,8 +178,7 @@
 
   /** Firework-cracker burst: a flash ring, radial spark lines and glitter dots. */
   SvgUI.firework = function (cx, cy, color) {
-    if (noMotion() || fxRoom() < 40) return;
-    const fx = fxHost();
+    const fx = document.getElementById("fx");
     const ring = document.createElementNS(NS, "circle");
     ring.setAttribute("cx", cx); ring.setAttribute("cy", cy); ring.setAttribute("r", 10);
     ring.setAttribute("fill", "none"); ring.setAttribute("stroke", color || "#fff3b8"); ring.setAttribute("stroke-width", 6);
@@ -204,7 +186,7 @@
     ring.animate([{ transform: "scale(1)", opacity: 0.9 }, { transform: "scale(11)", opacity: 0 }], { duration: 700, easing: "ease-out" })
       .onfinish = () => ring.remove();
     ring.style.transformOrigin = `${cx}px ${cy}px`;
-    const rays = 16;
+    const rays = 22;
     for (let i = 0; i < rays; i++) {
       const ang = (i / rays) * Math.PI * 2 + Math.random() * 0.2;
       const len = 26 + Math.random() * 22;
@@ -231,9 +213,7 @@
 
   /** Confetti falling from the top of the stage. */
   SvgUI.rain = function (count = 70) {
-    if (noMotion()) return;
-    count = Math.min(count, fxRoom());
-    const fx = fxHost();
+    const fx = document.getElementById("fx");
     for (let i = 0; i < count; i++) {
       const piece = document.createElementNS(NS, i % 4 ? "rect" : "circle");
       const size = 9 + Math.random() * 10;
@@ -255,7 +235,28 @@
     }
   };
 
-  // prefers-reduced-motion is handled inside burst / firework / rain (checked on every call).
+  // Safety for very long lives: hard cap on live particles and a full sweep once a celebration is over
+  const MAX_PARTICLES = 420;
+  ["burst", "firework", "rain"].forEach((name) => {
+    const fn = SvgUI[name];
+    SvgUI[name] = function (...a) {
+      const fx = document.getElementById("fx");
+      if (!fx || fx.childElementCount > MAX_PARTICLES) return;
+      return fn.apply(this, a);
+    };
+  });
+  /** Cancels every running particle animation and empties the effects layer. */
+  SvgUI.clearFx = function () {
+    const fx = document.getElementById("fx");
+    if (!fx) return;
+    fx.getAnimations({ subtree: true }).forEach((a) => { a.onfinish = null; a.cancel(); });
+    while (fx.firstChild) fx.removeChild(fx.firstChild);
+  };
+
+  // prefers-reduced-motion: no flying confetti / fireworks at all
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    SvgUI.burst = SvgUI.firework = SvgUI.rain = function () {};
+  }
 
   window.SvgUI = SvgUI;
 })();
